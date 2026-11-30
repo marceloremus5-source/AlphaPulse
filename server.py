@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import gzip
 import subprocess
 import broker
+import recurring
 import accounts
 import feed
 import html as htmllib
@@ -85,33 +86,77 @@ _last_hit = [time.time()]                           # when a page last asked for
 SEC_UA = "AlphaPulse personal research app admin@alphapulse.invalid"   # SEC asks automated clients to identify themselves
 
 
+_inflight = {}          # url -> Event while one thread fetches it; other threads wait for that same answer
+
+
+def read_within(r, seconds):
+    """Read a whole response, but give up after `seconds` in total. The socket timeout only limits each
+    single read, so a source that trickles a few bytes at a time could otherwise hold the request, and
+    everyone waiting for it, indefinitely."""
+    end, parts = time.time() + seconds, []
+    read = getattr(r, "read1", None) or r.read
+    while True:
+        if time.time() > end:
+            raise TimeoutError("the response took longer than %d seconds" % seconds)
+        b = read(65536)
+        if not b:
+            return b"".join(parts)
+        parts.append(b)
+
+
+def cache_age(url):
+    """Seconds since this URL last answered successfully, or None if it never has. fetch() may hand back an
+    older answer when the source fails, so callers use this to show (and act on) how old the data really is."""
+    with _lock:
+        hit = _cache.get(url)
+    return max(0.0, time.time() - hit[0]) if hit else None
+
+
 def fetch(url, ttl, timeout=10, ua=None):
-    """GET a URL with a small in-memory cache; serve stale data if upstream fails."""
+    """GET a URL with a small in-memory cache; serve the last good answer if the source fails.
+    Requests for the same URL that arrive together share one upstream fetch instead of each sending their own."""
     now = time.time()
     with _lock:
         hit = _cache.get(url)
-    if hit and now - hit[0] < ttl:
-        return hit[1]
-    req = urllib.request.Request(url, headers={
-        "User-Agent": ua or UA, "Accept": "application/json, application/rss+xml, application/xml, text/xml, */*"})
-    try:
-        if url.startswith(NASDAQ):               # this source drops requests that arrive in a burst
-            with _nasdaq_gate:
-                with urllib.request.urlopen(req, timeout=timeout) as r:
-                    body = r.read()
-        else:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                body = r.read()
-    except Exception:
-        if hit:
+        if hit and now - hit[0] < ttl:
             return hit[1]
-        raise
-    with _lock:
-        _cache[url] = (now, body)
-        if len(_cache) > 2500:
-            for k in sorted(_cache, key=lambda k: _cache[k][0])[:600]:
-                _cache.pop(k, None)
-    return body
+        ev = _inflight.get(url)
+        lead = ev is None
+        if lead:
+            ev = _inflight[url] = threading.Event()
+    if not lead:                                 # another thread is already fetching this URL: wait for its answer
+        ev.wait(timeout + 5)
+        with _lock:
+            got = _cache.get(url)
+        if got:
+            return got[1]
+        raise ConnectionError("no answer from %s" % urllib.parse.urlparse(url).netloc)
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": ua or UA, "Accept": "application/json, application/rss+xml, application/xml, text/xml, */*"})
+        try:
+            limit = max(2 * timeout, 20)               # whole-response deadline, on top of the per-read timeout
+            if url.startswith(NASDAQ):               # this source drops requests that arrive in a burst
+                with _nasdaq_gate:
+                    with urllib.request.urlopen(req, timeout=timeout) as r:
+                        body = read_within(r, limit)
+            else:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    body = read_within(r, limit)
+        except Exception:
+            if hit:
+                return hit[1]
+            raise
+        with _lock:
+            _cache[url] = (time.time(), body)    # the time the source answered: cache_age() counts from here
+            if len(_cache) > 2500:
+                for k in sorted(_cache, key=lambda k: _cache[k][0])[:600]:
+                    _cache.pop(k, None)
+        return body
+    finally:
+        with _lock:
+            _inflight.pop(url, None)
+        ev.set()
 
 
 def num(s):
@@ -196,8 +241,12 @@ def quotes(symbols, ttl=1.5):
                          "amount": num(ev.get("div_amount"))} if ev.get("div_ex_date") else None,
         })
     overlay(out)
+    age = round(cache_age(url) or 0.0, 1)        # seconds since CNBC last answered for these symbols
+    for q in out:
+        if q["src"]["how"] != "streamed":
+            q["src"]["age"] = age
     return {"quotes": out, "missing": [s for s in symbols if s not in seen],
-            "serverTime": int(time.time() * 1000), "feed": feed_health()}
+            "serverTime": int(time.time() * 1000), "feed": feed_health(), "baseAge": age}
 
 
 def iso_et(ms):
@@ -321,7 +370,8 @@ def with_vwap(bars):
 
 
 RANGES = {"1D": None, "1W": None, "1M": 31, "6M": 183, "1Y": 366, "5Y": 1830}
-WARM = 60          # bars before the range, so EMA, Bollinger, RSI and MACD are already settled at its left edge
+WARM = 200         # bars before the range, so EMA, Bollinger, RSI and MACD are already settled at its left edge,
+                   # also when the page combines them into weekly or monthly bars (warmD dates each one for that)
 
 
 def session_bars(bars):
@@ -338,7 +388,7 @@ def session_bars(bars):
 
 
 def chart(symbol, rng):
-    warm = []
+    warm, warm_d = [], []
     if rng == "1D":
         bars = session_bars(series(symbol, "1D", 20))
         if bars:
@@ -363,7 +413,8 @@ def chart(symbol, rng):
         bars = series(symbol, "5Y", 3600)          # weekly bars
         if bars:
             cutoff = bars[-1]["t"] - RANGES[rng] * 86400000
-            warm = [b["c"] for b in bars if b["t"] < cutoff][-WARM:]
+            pre = [b for b in bars if b["t"] < cutoff][-WARM:]
+            warm, warm_d = [b["c"] for b in pre], [b["d"] for b in pre]
             bars = [b for b in bars if b["t"] >= cutoff]
     else:
         q = attempt(lambda: quotes([symbol])["quotes"][0])
@@ -376,7 +427,8 @@ def chart(symbol, rng):
                 b["m200"] = round(c, 4)
         if bars:
             cutoff = bars[-1]["t"] - RANGES[rng] * 86400000
-            warm = [b["c"] for b in bars if b["t"] < cutoff][-WARM:]
+            pre = [b for b in bars if b["t"] < cutoff][-WARM:]
+            warm, warm_d = [b["c"] for b in pre], [b["d"] for b in pre]
             bars = [b for b in bars if b["t"] >= cutoff]
     intraday = rng in ("1D", "1W")
     keep = ("t", "c", "v", "o", "h", "l", "vw", "m50", "m200") + (() if intraday else ("d",))
@@ -384,6 +436,7 @@ def chart(symbol, rng):
            "bars": [{k: b[k] for k in keep if b.get(k) is not None} for b in bars]}
     if warm:
         out["warm"] = warm
+        out["warmD"] = warm_d
     return out
 
 
@@ -693,16 +746,18 @@ def market_news():
 def check(symbol):
     """A second, independent real-time quote (Nasdaq), with the current bid and ask."""
     for ac in ("stocks", "etf"):
+        u = NASDAQ + "quote/%s/info?assetclass=%s" % (urllib.parse.quote(symbol), ac)
         try:
-            d = json.loads(fetch(NASDAQ + "quote/%s/info?assetclass=%s" % (urllib.parse.quote(symbol), ac), 8, 6)).get("data")
+            d = json.loads(fetch(u, 8, 6)).get("data")
         except Exception:
             d = None
         p = (d or {}).get("primaryData") or {}
         if num(p.get("lastSalePrice")) is not None:
+            age = cache_age(u) or 0.0               # if Nasdaq stopped answering, this is its last answer
             return {"symbol": symbol, "price": num(p["lastSalePrice"]), "bid": num(p.get("bidPrice")),
                     "ask": num(p.get("askPrice")), "bidSize": num(p.get("bidSize")), "askSize": num(p.get("askSize")),
                     "time": p.get("lastTradeTimestamp"), "realTime": bool(p.get("isRealTime")),
-                    "status": d.get("marketStatus"), "checkedAt": int(time.time() * 1000)}
+                    "status": d.get("marketStatus"), "checkedAt": int((time.time() - age) * 1000), "age": round(age, 1)}
     return {"symbol": symbol, "price": None}
 
 
@@ -1724,10 +1779,28 @@ def check_events(watch, qs, session):
             save_alerts(a)
 
 
+def remind_recurring():
+    """Announce recurring buys that have come due, through the alert channels (Mac, phone, the page). Pulse only
+    reminds: the buy is placed when you review it and press Place in the Trade view."""
+    due = recurring.reminders(ny_now(), trading_day)
+    if not due:
+        return
+    today = ny_now().date()
+    with _alerts_lock:
+        a = load_alerts()
+        for p, d in due:
+            raise_alert(a, p["sym"], "recurring", "recurring|%s|%s" % (p["id"], d.isoformat()),
+                        "recurring buy is due%s: %s (%s). Review and place it in Pulse's Trade view; nothing is bought until you press Place." % (
+                            "" if d == today else " since " + d.strftime("%a %b ") + str(d.day), recurring.amount_text(p),
+                            "real money" if p.get("mode") == "live" else "practice account"))
+        save_alerts(a)
+
+
 def alert_loop():
     time.sleep(15)
     while True:
         attempt(check_alerts)
+        attempt(remind_recurring)
         now = ny_now()
         busy = trading_day(now.date()) and 4 <= now.hour < 20
         time.sleep(30 if busy else 300)
@@ -1951,7 +2024,7 @@ class Handler(BaseHTTPRequestHandler):
     def broker_reply(self, fn, *a):
         try:
             return self.json(fn(*a))
-        except broker.BrokerError as e:
+        except (broker.BrokerError, recurring.PlanError) as e:
             return self.json({"error": str(e)}, e.status if 400 <= e.status < 600 else 400)
 
     def do_POST(self):
@@ -1967,8 +2040,8 @@ class Handler(BaseHTTPRequestHandler):
                 raw = {}
             if not isinstance(raw, dict):
                 raw = {}
-            acts = {"/api/broker/preview": lambda r: broker.preview(r, broker_price),
-                    "/api/broker/order": broker.place, "/api/broker/cancel": broker.cancel,
+            acts = {"/api/broker/preview": preview_order, "/api/broker/recurring": recurring_act,
+                    "/api/broker/order": place_order, "/api/broker/cancel": broker.cancel,
                     "/api/broker/mode": broker.set_mode, "/api/broker/reveal": lambda r: reveal_keys(),
                     "/api/broker/keys": broker.save_keys, "/api/broker/forget": broker.remove_keys}
             if self.path not in acts:
@@ -2027,6 +2100,7 @@ class Handler(BaseHTTPRequestHandler):
         arg = lambda k: (qs.get(k) or [""])[0].strip()
         bget = {"/api/broker/status": broker.status, "/api/broker/portfolio": broker.portfolio, "/api/broker/orders": broker.orders,
                 "/api/broker/summary": lambda: broker.summary(arg("fresh") == "1"), "/api/broker/performance": lambda: broker.performance(arg("period").upper()),
+                "/api/broker/recurring": recurring_view,
                 "/api/broker/events": lambda: dict(feed.trades.since(int(arg("since")) if arg("since").isdigit() else 0), started=feed.trades.start() or True)}
         if u.path in bget and not PUBLIC:
             if not self.broker_ok(False):
@@ -2052,7 +2126,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = os.path.join("share", "AlphaPulse.html") if u.path == "/share" else "index.html"
                 with open(os.path.join(ROOT, name), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
-            if u.path.startswith("/snap/") and u.path.endswith(".json") and SYM_RE.match(u.path[6:-5]):
+            if u.path.startswith("/snap/") and u.path.endswith(".json") and (SYM_RE.match(u.path[6:-5]) or u.path == "/snap/symbols.json"):
                 with open(os.path.join(ROOT, "share", "snap", u.path[6:]), "rb") as f:
                     return self.send(200, f.read(), "application/json")
             if u.path in ("/paper.js", "/guide.js", "/broker.js", "/portfolio.js", "/workspace.js"):
@@ -2104,13 +2178,47 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
 
+def preview_order(raw):
+    """An order review; one started from a due recurring buy carries a link to it, recorded when it is placed."""
+    tag = recurring.check_due(raw["plan"], raw, broker.mode_now(), ny_now(), trading_day) if raw.get("plan") else None
+    return broker.preview(raw, broker_price, tag=tag)
+
+
+def place_order(raw):
+    return broker.place(raw, on_placed=recurring.mark_placed)
+
+
+def recurring_view():
+    return recurring.view(broker.mode_now(), ny_now(), trading_day)
+
+
+def recurring_act(raw):
+    return recurring.act(raw, broker.mode_now(), broker.limits()["maxOrderValue"], ny_now(), trading_day)
+
+
 def broker_price(sym):
-    """(last price, bid, ask) for an order preview: CNBC's last trade plus Nasdaq's bid and ask."""
-    q = attempt(lambda: quotes([sym])["quotes"][0])
+    """The price an order preview is based on: the last trade (Alpaca stream or CNBC), the bid and ask
+    (Nasdaq while it is answering, else the stream), how many seconds old that price data is, and its source."""
+    r = attempt(quotes, [sym])
+    q = (r or {}).get("quotes", [None])[0] if (r or {}).get("quotes") else None
     c = attempt(check, sym) or {}
     if not q and c.get("price") is None:
         return None
-    return ((q or {}).get("price") or c.get("price"), c.get("bid"), c.get("ask"))
+    if q:
+        src = q.get("src") or {}
+        streamed = src.get("how") == "streamed"
+        price, name = q.get("price"), src.get("name") or "CNBC"
+        age = 0.0 if streamed else (r.get("baseAge") or 0.0)      # a live stream delivers trades as they happen
+        trade_age = (time.time() * 1000 - src["t"]) / 1000 if src.get("t") else None
+    else:
+        price, name, age, trade_age = c.get("price"), "Nasdaq", c.get("age") or 0.0, None
+    bid, ask = None, None
+    if c.get("bid") and c.get("ask") and (c.get("age") or 0) < 30:
+        bid, ask = c["bid"], c["ask"]
+    elif q and q.get("bid") and q.get("ask"):
+        bid, ask = q["bid"], q["ask"]
+    return {"price": price, "bid": bid, "ask": ask, "src": name,
+            "age": round(age, 1), "tradeAge": round(trade_age, 1) if trade_age is not None else None}
 
 
 def reveal_keys():

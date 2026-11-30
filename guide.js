@@ -111,7 +111,7 @@ const GUIDES = [
  ]},
 
 {key: 'chart', title: 'The price chart', view: 'stock', sec: ['sec-chart'],
- intro: 'Every chart control: ranges, candles, moving averages, VWAP, Bollinger Bands, RSI, MACD, comparison, zoom, price lines and markers.',
+ intro: 'Every chart control: ranges, intervals from 1 minute to monthly, candles, moving averages, VWAP, Bollinger Bands, volume profile, RSI, MACD, comparison, zoom, drawing tools and markers.',
  tuts: [
   {title: 'Reading the price header', steps: [
     st('#sec-chart .head', 'Name, price and change', 'Ticker, company and industry on the left. On the right, the latest price and today\'s change in dollars and percent against yesterday\'s close.'),
@@ -120,6 +120,10 @@ const GUIDES = [
   {title: 'Time ranges', steps: [
     st('#ranges', 'Pick a range', '<b>1D</b> is today minute by minute, including pre-market from 4:00 AM ET. <b>1W</b> is the last five trading days. <b>1M</b>, <b>6M</b> and <b>1Y</b> use one point per day. <b>5Y</b> uses one point per week.'),
     st('#rc', 'Change over the range', 'How much the stock moved over the range you picked. On 1D, the dashed line is yesterday\'s close, so you see at a glance whether the stock is up or down.')]},
+  {title: 'Intervals: 1 minute to monthly', steps: [
+    st('#ivWrap', 'How much time each bar covers', 'The <b>Interval</b> list sets how much time each candle (or point on the line) stands for. <b>1D</b> offers 1, 5, 15 and 30 minutes and 1 hour; <b>1W</b> 5 minutes to 1 day; <b>6M</b> and <b>1Y</b> daily or weekly; <b>5Y</b> weekly or monthly.'),
+    st('#ivWrap', 'How the bars are built', 'Longer bars are built from the shorter ones the chart already has: the first open, the highest high, the lowest low, the last close and the total volume. Intraday bars line up with the 9:30 AM ET open, weeks start on Monday and months are calendar months.'),
+    st('#chart', 'Indicators follow the interval', 'EMA, Bollinger Bands, RSI and MACD are worked out on the bars you see, so RSI (14) on a weekly chart covers 14 weeks. Your choice is remembered for each range.')]},
   {title: 'Line or candles', steps: [
     st('#modes', 'Two chart styles', '<b>Line</b> joins the closing prices. <b>Candles</b> shows each period\'s open, high, low and close.'),
     st('#chart', 'Reading a candle', 'The thick body runs from open to close: green when it closed higher than it opened, red when lower. The thin wick shows the highest and lowest prices.')]},
@@ -132,6 +136,9 @@ const GUIDES = [
     st('#togs', 'Bollinger Bands', 'Two lines two standard deviations above and below a 20-point average. Narrow bands mean a quiet market; price at a band means it is stretched relative to recent movement.')]},
   {title: 'VWAP on the 1-day chart', steps: [
     st('#togs', 'Volume-weighted average price', 'On the 1D chart, VWAP is the average price paid today, weighted by how many shares traded at each price. Traders use it as a fair-value line: price above VWAP means today\'s buyers are in profit on average.')]},
+  {title: 'Volume profile', steps: [
+    st('#togs', 'Volume at each price', '<b>Volume profile</b> adds sideways bars on the right showing how many shares traded at each price over the bars on screen. Long bars mark prices where many shares changed hands; traders often watch them as support or resistance.'),
+    st('#chart', 'Most traded price and value area', 'The gold bar and dotted line are the most traded price (the point of control). The blue bars around it hold 70% of the volume (the value area). The legend under the chart gives both. Zoom in and the profile covers only what is on screen.')]},
   {title: 'Volume, RSI and MACD panels', steps: [
     st('#togs', 'Volume', 'Bars under the price show shares traded in each period, green when the price rose and red when it fell.'),
     st('#togs', 'RSI', 'The Relative Strength Index runs from 0 to 100. Above 70 is often called overbought, below 30 oversold. It measures momentum, not value.'),
@@ -142,12 +149,32 @@ const GUIDES = [
   {title: 'Zoom and pan', steps: [
     st('#zooms', 'Zoom', 'Use <b>＋</b> and <b>－</b>, or hold Ctrl or Cmd and scroll over the chart, or pinch on a trackpad or phone.'),
     st('#chart', 'Pan and reset', 'When zoomed in, drag sideways to move through time. <b>Reset zoom</b> returns to the whole range.')]},
-  {title: 'Draw price lines', steps: [
-    st('#togs', 'The Price line tool', 'Turn on <b>Price line</b>, then click the chart at a price to draw a horizontal line there, such as a support level or your target.'),
-    st('#chart', 'Removing a line', 'With the tool on, click an existing line to remove it. Lines are saved for each stock.')]},
+  {title: 'Trendlines', steps: [
+    st('#draws', 'Draw a trendline', 'Press <b>Trendline</b>, then press on the chart and drag to the second point (or click one point, then the other). Points stick to a candle\'s high, low, open or close when you are close to it, which makes it easy to join two lows.'),
+    st('#chart', 'Where the trend is now', 'The line carries on to the right edge as a dashed line, labeled with the price it reaches at the latest bar. To adjust a line, drag one of its end dots.')]},
+  {title: 'Fibonacci retracements', steps: [
+    st('#draws', 'Draw the levels', 'Press <b>Fibonacci</b> and drag from the start of a move to its end, for example from a swing low up to a swing high. The tool marks 0%, 23.6%, 38.2%, 50%, 61.8%, 78.6% and 100% of the move, measured back from where you finished.'),
+    st('#chart', 'Reading them', 'When a stock pulls back after a run, traders watch these levels for where the pullback might pause. They are a common reference, not a prediction.')]},
+  {title: 'Price lines', steps: [
+    st('#draws', 'The Price line tool', 'Press <b>Price line</b>, then click the chart at a price to draw a horizontal line there, such as a support level or your target. Click an existing line to remove it.'),
+    st('#chart', 'Price lines are alerts too', 'When the price crosses one of your lines you get an alert, once per line per day.')]},
+  {title: 'Erasing and keeping drawings', steps: [
+    st('#draws', 'Eraser and Clear', '<b>Eraser</b> turns what is under the pointer red; click to remove it. <b>Clear</b> removes every drawing and price line on this stock after a second press. Press <b>Esc</b> to stop drawing.'),
+    st('#chart', 'Saved for each stock', 'Drawings are saved for each stock in this browser. They keep their dates and prices, so they line up on every range and interval, and they also appear in the side-by-side charts.')]},
   {title: 'Markers on the chart', steps: [
     st('#chart', 'Earnings and dividends', 'On daily charts, a gold <b>E</b> marks an earnings report and a blue <b>D</b> an ex-dividend date. Hover over one for the details. The next earnings date appears at the right edge.'),
     st('#chart', 'Your paper trades', 'Green ▲ marks are your paper-trading buys and red ▼ marks are sells, so you can see your entries and exits against the price.')]},
+ ]},
+
+{key: 'multi', title: 'Side-by-side charts', view: 'stock', sec: ['sec-multi'],
+ intro: 'Watch two, three or four charts at once, each with its own stock, range, interval and style.',
+ tuts: [
+  {title: 'Set up the charts', steps: [
+    st('#mcLayout', 'How many charts', 'Pick <b>2</b>, <b>3</b> or <b>4 charts</b>. On a phone they stack one under another.'),
+    st('#mcGrid', 'Each chart is separate', 'Type a ticker in a chart\'s box and press Enter, then choose its range, interval and Line or Candles. For example, the same stock on 1D and 1Y, or a stock next to its sector fund. Your setup is remembered.')]},
+  {title: 'Reading and opening them', steps: [
+    st('#mcGrid', 'Hover for values', 'Point at a chart to see the price, the change from the start of its range, the time, the volume and, with candles, the open, high and low.'),
+    st('#mcGrid', 'Open in the main chart', '<b>Open</b> shows that stock in the big chart above, with all the indicators and drawing tools. Trendlines, Fibonacci levels and price lines you draw there also appear here.')]},
  ]},
 
 {key: 'outlook', title: 'Outlook scorecard', view: 'stock', sec: ['sec-outlook'],
@@ -191,7 +218,7 @@ const GUIDES = [
  ]},
 
 {key: 'broker', title: 'Brokerage account', view: 'trade', sec: ['sec-broker'],
- intro: 'Trade real stocks through your own Alpaca account: connect it, practise with Alpaca\'s pretend money, review every order, and only then turn on real money.',
+ intro: 'Trade real stocks through your own Alpaca account: connect it, practise with Alpaca\'s pretend money, review every order, and only then turn on real money. Covers take-profit and stop-loss, dollar amounts and recurring buys.',
  tuts: [
   {title: 'Connecting your Alpaca account', steps: [
     st('#sec-broker', 'What this section does', 'It sends orders to a brokerage account you own at Alpaca, a US broker. The app never holds your money; Alpaca does. Until you connect, this section shows the setup steps.'),
@@ -203,11 +230,25 @@ const GUIDES = [
     st('#broker', 'Fill in the ticket', 'Choose the stock, Buy or Sell, the number of shares and the order type, then press <b>Review order</b>. Nothing is sent yet.'),
     st('#broker', 'Check the review', 'The review shows exactly what will be sent, the estimated cost from the live bid and ask, your buying power and any warnings, such as the market being closed.'),
     st('#broker', 'Place it', 'Press <b>Place real order</b> (or <b>Place practice order</b>) within 60 seconds. Each review can be placed only once, so a double click cannot buy twice.')]},
+  {title: 'Buying by dollar amount', steps: [
+    st('#broker', 'Shares or dollars', 'On a Buy, switch <b>Shares</b> to <b>Dollars</b> and type an amount, such as $250. Alpaca buys whole and part shares at the market price; the review says about how many you get.'),
+    st('#broker', 'The rules', 'A dollar amount is a Market order, good for today only, during regular hours, from $1 up. Not every stock can be bought in parts; the review checks with Alpaca. You can also type part of a share, such as 0.5, in Shares (good for today only).')]},
+  {title: 'Take-profit and stop-loss on a buy', steps: [
+    st('#broker', 'Attach your exits', 'On a Market or Limit buy of whole shares, tick <b>Add take-profit / stop-loss</b> and enter one price or both. <b>Use these</b> fills in 10% above and 5% below as a starting point.'),
+    st('#broker', 'What happens', 'When the buy fills, Alpaca places the exits for you: a sell at the take-profit price and a stop at the stop-loss price. When one fills, the other is canceled. With <b>Today only</b>, the exits end at today\'s close too; with <b>Until canceled</b> they stay until one fills (Alpaca cancels open orders after 90 days).'),
+    st('#broker', 'Reading the review', 'The review shows what you would make at the take-profit, what you would lose at the stop-loss and the reward-to-risk ratio. A stop-loss becomes a market order when it triggers, so in a fast drop it can fill below your price.')]},
+  {title: 'Protecting shares you already own', steps: [
+    st('#broker', 'Protect…', 'Press <b>Protect…</b> next to a position, or choose Sell with the order type <b>Take profit + stop loss</b>. Enter a take-profit above the current price and a stop-loss below it.'),
+    st('#broker', 'One cancels the other', 'The two are sent as a pair: whichever price is reached first sells your shares and cancels the other. Both show in Open orders with a tag, and canceling one cancels both. This needs whole shares.')]},
+  {title: 'Recurring buys, with your OK each time', steps: [
+    st('#broker', 'Set up a plan', 'Under <b>Recurring buys</b>, press <b>+ New recurring buy</b>. Choose the stock, a dollar amount or a number of shares, and how often: every trading day, every week or two weeks on a weekday, or every month on a day from 1 to 28. A date on a market holiday moves to the next trading day.'),
+    st('#broker', 'Pulse reminds, you decide', 'On each date at the 9:30 AM ET open, Pulse sends a reminder through your alerts (Mac, phone and this page) and shows the buy at the top of this section. <b>Review</b> fills in the order and shows the usual review; nothing is bought until you press Place. <b>Skip this one</b> passes on that date.'),
+    st('#broker', 'Pause, resume or delete', 'A plan belongs to the account it was made in, practice or real money. <b>Pause</b> stops the reminders; <b>Resume</b> starts them again from the next date. The list shows the next date and whether the last one was placed or skipped.')]},
   {title: 'Order types and how long they last', steps: [
     st('#broker', 'Market, limit, stop', '<b>Market</b> fills now at the best price. <b>Limit</b> fills only at your price or better. <b>Stop</b> becomes a market order when the price reaches your stop. <b>Stop limit</b> becomes a limit order there instead.'),
     st('#broker', 'Today only or until canceled', '<b>Today only</b> orders expire at the close. <b>Until canceled</b> orders stay open across days. Only limit orders that are good for today can trade before the open or after the close.')]},
   {title: 'Cancelling, selling and limits', steps: [
-    st('#broker', 'Open orders and positions', 'Open orders have a <b>Cancel</b> button, and <b>Cancel all</b> stops everything at once. <b>Sell…</b> on a position fills the ticket to sell it all, for you to review.'),
+    st('#broker', 'Open orders and positions', 'Open orders have a <b>Cancel</b> button, and <b>Cancel all</b> stops everything at once. Linked exit orders carry a tag such as <b>bracket · stop-loss</b>. <b>Sell…</b> on a position fills the ticket to sell it all, for you to review.'),
     st('#broker', 'Safety limits', 'The app refuses any order larger than your <b>max_order_value</b> (starting at $1,000) and more than <b>max_orders_per_day</b> real-money orders. Short selling, options and borrowing on margin through the ticket are not offered. Every order is logged on this Mac.')]},
  ]},
 

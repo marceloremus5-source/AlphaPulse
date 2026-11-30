@@ -29,7 +29,8 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}$")
 MIN_AGE = 18
 # Data the page keeps per user (the same names it uses in browser storage); anything else is ignored.
 SYNC_KEYS = {"ap.paper", "ap.settings", "ap.guideDone", "ap.guideSeen", "ap.ov", "ap.range", "ap.mode", "ap.vol",
-             "ap.rsiP", "ap.macdP", "ap.view", "ap.collapsed", "ap.sym", "ap.ext"}
+             "ap.rsiP", "ap.macdP", "ap.view", "ap.collapsed", "ap.sym", "ap.ext",
+             "ap.iv", "ap.vp", "ap.draw", "ap.multi"}
 MAX_VALUE = 300_000                 # bytes per stored value
 MAX_TOTAL = 1_500_000               # bytes per user
 

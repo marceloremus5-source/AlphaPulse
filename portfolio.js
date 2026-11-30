@@ -56,7 +56,8 @@ function renderSummary(){
     ${tile('Dividends received', usd(T.dividends), `${usd(T.dividendsYtd)} this year`)}
     ${tile('Cash', usd(T.cash), `Buying power ${usd(T.buyingPower)}`)}</div>
     ${sum.partial.length ? `<p class="note">Realized gains for ${esc(sum.partial.join(', '))} are incomplete: some shares sold were bought before Alpaca's activity history begins.</p>` : ''}
-    <p class="note" style="margin-bottom:0">From ${sum.fills} fills in Alpaca's records. Realized gains match each sale to the earliest shares bought (first in, first out), which may differ from your tax lots; your broker's tax forms are the official figures.</p>`);
+    ${sum.history && !sum.history.complete ? '<p class="note">Pulse is still reading your full Alpaca history, so realized gains and dividends may be incomplete. It reads more each time this view refreshes.</p>' : ''}
+    <p class="note" style="margin-bottom:0">From ${sum.fills} fills in Alpaca's records${sum.history?.since ? ` since ${esc(fDY.format(new Date(sum.history.since + 'T12:00:00')))}` : ''}. Realized gains match each sale to the earliest shares bought (first in, first out), which may differ from your tax lots; your broker's tax forms are the official figures.</p>`);
   // allocation
   const rows = sum.positions.filter(p => p.value > 0), eq = T.equity || 1;
   const top = rows.slice(0, 12), rest = rows.slice(12).reduce((a, p) => a + p.value, 0);
@@ -127,7 +128,7 @@ function renderOrders(){
   setH(box, rec + `<div class="chips" role="group" aria-label="Filter orders">${[['all', 'All', ords.orders.length], ['open', 'Open', n('open')], ['filled', 'Filled', n('filled')], ['ended', 'Canceled or rejected', n('ended')]].map(([k, l, c]) => `<button data-ordf="${k}" class="${filt === k ? 'on' : ''}">${l} · ${c}</button>`).join('')}</div>
     ${list.length ? `<div class="scroll"><table class="rs num"><tr><th>Placed</th><th>Order</th><th>Status</th><th>Filled</th><th>Avg price</th><th>Value</th><th>From</th></tr>${list.slice(0, 100).map(o => {
       const f = o.filled || 0, share = o.qty ? Math.min(1, f / o.qty) : 0;
-      return `<tr><td>${esc(when(o.created))}</td><td><b>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty ?? ''} ${esc(o.symbol)}</b> · ${esc(String(o.type).replace('_', ' '))}${o.limit ? ' ' + usd(o.limit) : ''}${o.stop ? ' stop ' + usd(o.stop) : ''}</td>
+      return `<tr><td>${esc(when(o.created))}</td><td><b>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty ?? (o.notional != null ? usd(o.notional) + ' of' : '')} ${esc(o.symbol)}</b> · ${esc(String(o.type).replace('_', ' '))}${['bracket', 'oto', 'oco'].includes(o.orderClass) ? ' · ' + esc(o.orderClass) : ''}${o.limit ? ' ' + usd(o.limit) : ''}${o.stop ? ' stop ' + usd(o.stop) : ''}</td>
         <td>${esc(String(o.status).replace(/_/g, ' '))}</td><td>${o.qty ? `<span class="ord-prog" aria-hidden="true"><i style="width:${(share * 100).toFixed(0)}%"></i></span>${f} of ${o.qty}` : f}</td>
         <td>${o.avgPrice ? usd(o.avgPrice) : '—'}</td><td>${o.avgPrice && f ? usd(o.avgPrice * f) : '—'}</td><td>${o.app ? '<span class="tg app">Pulse</span>' : '<span class="tg">Elsewhere</span>'}</td></tr>`; }).join('')}</table></div>` : '<div class="none">No orders here.</div>'}`);
 }

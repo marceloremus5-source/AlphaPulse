@@ -3,6 +3,7 @@ broker_keys.json
 broker_state.json
 broker_log.jsonl
 alerts.json
+recurring.json*
 watchlist.json
 outlook_log.json*
 pulse.db*

@@ -14,6 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 KEYS_PATH = os.path.join(ROOT, "broker_keys.json")
@@ -144,6 +145,8 @@ def f(v):
 
 def slim_order(o):
     return {"id": o.get("id"), "symbol": o.get("symbol"), "side": o.get("side"), "type": o.get("type"),
+            "orderClass": o.get("order_class") or "simple", "notional": f(o.get("notional")),
+            "legs": [slim_order(leg) for leg in o.get("legs") or []],
             "qty": f(o.get("qty")), "filled": f(o.get("filled_qty")), "avgPrice": f(o.get("filled_avg_price")),
             "limit": f(o.get("limit_price")), "stop": f(o.get("stop_price")), "status": o.get("status"),
             "tif": o.get("time_in_force"), "ext": bool(o.get("extended_hours")),
@@ -198,8 +201,38 @@ def orders_today():
     return n
 
 
-def preview(raw, last_price):
-    """Check an order and describe it, without sending it. last_price(symbol) -> (price, bid, ask) or None."""
+MAX_PRICE_AGE = 15     # seconds: while the market is open, older price data can't be used for a market order
+OLD_TRADE = 300        # seconds: warn when the stock hasn't traded for this long
+
+
+def px(v):
+    """A price as Alpaca takes it: whole cents from $1 up, up to four decimals below $1."""
+    return ("%.2f" % v) if v >= 1 else ("%.4f" % v)
+
+
+def usd(v):
+    return "$" + format(v, ",.2f") if v >= 1 else "$" + format(v, ".4f")
+
+
+def shares_of(raw):
+    """The share count typed in: whole, or a fraction with up to 9 decimal places (any more are dropped)."""
+    try:
+        d = Decimal(str(raw).strip()).quantize(Decimal("0.000000001"), rounding=ROUND_DOWN)
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    return d if d.is_finite() and d > 0 else None
+
+
+def preview(raw, last_price, tag=None):
+    """Check an order and describe it, without sending it. `tag` (from the caller, such as a due recurring buy)
+    is kept with the preview and handed back by place() once the order is placed. last_price(symbol) returns None, a tuple
+    (price, bid, ask), or a dict with price, bid, ask, src (where the price came from), age (seconds since
+    that source last answered) and tradeAge (seconds since the last trade).
+
+    Besides plain orders this prepares: a buy for a dollar amount (Alpaca's notional order: market, good for
+    today); fractional share quantities (good for today); a buy with a take-profit and/or stop-loss attached
+    (bracket, or one-triggers-other with one of them); and, for shares already owned, a take-profit and
+    stop-loss pair where filling one cancels the other (one-cancels-other)."""
     mode = mode_now()
     if not creds(mode):
         raise BrokerError("Set up your Alpaca keys first.", 409)
@@ -209,38 +242,115 @@ def preview(raw, last_price):
         raise BrokerError("That is not a valid US stock ticker.")
     if side not in ("buy", "sell"):
         raise BrokerError("Choose Buy or Sell.")
-    if typ not in ("market", "limit", "stop", "stop_limit"):
+    if typ not in ("market", "limit", "stop", "stop_limit", "oco"):
         raise BrokerError("Unknown order type.")
     if tif not in ("day", "gtc"):
         raise BrokerError("Time in force must be Day or Good till canceled.")
-    try:
-        qty = int(raw.get("qty"))
-    except (TypeError, ValueError):
-        qty = 0
-    if qty < 1 or qty > 1_000_000:
-        raise BrokerError("Enter a whole number of shares, 1 or more.")
+    ext = bool(raw.get("ext"))
+    notional = bool(str(raw.get("amount") or "").strip())       # a dollar amount instead of a share count
+    amount = f(raw.get("amount")) if notional else None
+    tp, sl = f(raw.get("tp")), f(raw.get("sl"))
+    tp, sl = (tp if tp and tp > 0 else None), (sl if sl and sl > 0 else None)
+    if notional:
+        if side != "buy":
+            raise BrokerError("Dollar amounts are for buying. To sell, enter the number of shares; fractions such as 0.5 are fine.")
+        if typ != "market" or tif != "day":
+            raise BrokerError("A dollar-amount order must be a Market order that is good for today only (Alpaca's rule).")
+        if ext:
+            raise BrokerError("A dollar-amount order can't trade before the open or after the close.")
+        if tp or sl:
+            raise BrokerError("A take-profit or stop-loss needs a whole number of shares, not a dollar amount.")
+        if not amount or amount < 1:
+            raise BrokerError("Enter a dollar amount of at least $1.")
+        amount = round(amount, 2)
+        qty, frac = None, True
+    else:
+        qd = shares_of(raw.get("qty"))
+        if qd is None or qd > 1_000_000:
+            raise BrokerError("Enter the number of shares: more than 0, up to 1,000,000.")
+        frac = qd != qd.to_integral_value()
+        qty = float(qd) if frac else int(qd)
+        if frac and tif != "day":
+            raise BrokerError("Orders for part of a share must be good for today only (Alpaca's rule).")
+        if frac and ext:
+            raise BrokerError("Orders for part of a share can't trade before the open or after the close here.")
+        if frac and (tp or sl or typ == "oco"):
+            raise BrokerError("A take-profit or stop-loss needs a whole number of shares.")
     lim, stp = f(raw.get("limit")), f(raw.get("stop"))
     if typ in ("limit", "stop_limit") and not (lim and lim > 0):
         raise BrokerError("Enter a limit price.")
     if typ in ("stop", "stop_limit") and not (stp and stp > 0):
         raise BrokerError("Enter a stop price.")
-    ext = bool(raw.get("ext"))
     if ext and not (typ == "limit" and tif == "day"):
         raise BrokerError("Pre-market and after-hours orders must be Limit orders with Day time in force.")
+    order_class = None
+    if typ == "oco":
+        if side != "sell":
+            raise BrokerError("Take profit + stop loss as one order is for selling shares you own. To protect a new purchase, add them to a Buy order.")
+        if not (tp and sl):
+            raise BrokerError("Enter both a take-profit price and a stop-loss price.")
+        order_class = "oco"
+    elif tp or sl:
+        if side != "buy":
+            raise BrokerError("To set a take-profit and stop-loss on shares you own, choose the order type Take profit + stop loss.")
+        if typ not in ("market", "limit"):
+            raise BrokerError("A take-profit or stop-loss can be attached to a Market or Limit buy, not to a Stop order.")
+        if ext:
+            raise BrokerError("Orders with a take-profit or stop-loss can't trade before the open or after the close. Turn off extended hours.")
+        order_class = "bracket" if tp and sl else "oto"
 
     q = last_price(sym)
-    if not q or not q[0]:
+    if isinstance(q, dict):
+        price, bid, ask = q.get("price"), q.get("bid"), q.get("ask")
+        age, src, trade_age = q.get("age"), q.get("src"), q.get("tradeAge")
+    else:
+        price, bid, ask = (tuple(q or ()) + (None, None, None))[:3]
+        age = src = trade_age = None
+    if not price:
         raise BrokerError("No current price is available for %s, so the order was not prepared." % sym)
-    price, bid, ask = q
-    ref = {"market": (ask if side == "buy" and ask else bid if side == "sell" and bid else price),
-           "limit": lim, "stop": stp, "stop_limit": lim}[typ]
-    value = round(ref * qty, 2)
-    lm, warnings = limits(), []
+    clock = call("GET", "/v2/clock", mode=mode)
+    market_open, pre_warn = bool(clock.get("is_open")), []
+    if market_open and age is not None and age > MAX_PRICE_AGE:
+        if typ == "market":
+            raise BrokerError("The latest price for %s is %d seconds old because %s is not answering, so this market order "
+                              "was not prepared. Try again in a moment, or use a limit order." % (sym, age, src or "the price source"), 409)
+        pre_warn.append("The latest price for %s is %d seconds old because %s is not answering; the estimate below may be out of date."
+                        % (sym, age, src or "the price source"))
+    if market_open and typ == "market" and trade_age is not None and trade_age > OLD_TRADE:
+        pre_warn.append("%s last traded %d minutes ago, so the price may have moved since." % (sym, trade_age // 60))
+    now_buy, now_sell = (ask or price), (bid or price)
+    ref = {"market": now_buy if side == "buy" else now_sell, "limit": lim, "stop": stp, "stop_limit": lim, "oco": now_sell}[typ]
+    # Alpaca checks the exits against the entry: for a limit buy its limit price, for a market buy the current price.
+    if order_class in ("bracket", "oto"):
+        base, what = (lim, "your limit price") if typ == "limit" else (now_buy, "the current price")
+        if tp is not None and tp < base + 0.01:
+            raise BrokerError("The take-profit price must be above %s (%s), or it would sell right away." % (usd(base), what))
+        if sl is not None and sl > base - 0.01:
+            raise BrokerError("The stop-loss price must be below %s (%s)." % (usd(base), what))
+    if order_class == "oco":
+        if tp <= now_sell:
+            raise BrokerError("The take-profit price must be above the current price (%s). To sell now, use a Market or Limit order." % usd(now_sell))
+        if sl >= now_sell:
+            raise BrokerError("The stop-loss price must be below the current price (%s). To sell now, use a Market order." % usd(now_sell))
+    if notional:
+        value, est_shares = amount, amount / ref
+    else:
+        value, est_shares = round(ref * qty, 2), qty
+    lm, warnings = limits(), pre_warn
     if value > lm["maxOrderValue"]:
         raise BrokerError("This order is about $%s, above your limit of $%s per order. Change max_order_value in broker_keys.json to allow larger orders."
                           % (format(value, ",.2f"), format(lm["maxOrderValue"], ",.2f")))
     if mode == "live" and orders_today() >= lm["maxOrdersPerDay"]:
         raise BrokerError("You have reached your limit of %d real-money orders today (max_orders_per_day)." % lm["maxOrdersPerDay"])
+    if frac:
+        try:
+            asset = call("GET", "/v2/assets/%s" % urllib.parse.quote(sym), mode=mode) or {}
+        except BrokerError as e:
+            if e.status != 404:
+                raise
+            asset = {}
+        if not asset.get("tradable", True) or not asset.get("fractionable"):
+            raise BrokerError("Alpaca does not offer fractional shares of %s, so it can only be traded in whole shares." % sym)
 
     acct = call("GET", "/v2/account", mode=mode)
     if acct.get("trading_blocked") or acct.get("account_blocked"):
@@ -256,45 +366,82 @@ def preview(raw, last_price):
         if value > bp:
             raise BrokerError("Not enough buying power: this order is about $%s and you have $%s." % (format(value, ",.2f"), format(bp, ",.2f")))
     else:
-        if qty > held:
+        if qty > held + 1e-9:
             raise BrokerError("You can sell at most %s shares of %s (short selling is turned off in this app)." % (format(held, "g"), sym))
 
-    clock = call("GET", "/v2/clock", mode=mode)
-    if not clock.get("is_open"):
+    if not market_open:
         warnings.append("The market is closed. " + ("This order will wait for the next session." if not ext else
                         "It can fill in pre-market or after-hours trading, when prices can move more and fewer shares trade."))
     if typ == "market":
         warnings.append("A market order fills at the best available price, which can differ from the estimate.")
+    if notional:
+        warnings.append("You get about %s shares; the exact number depends on the price it fills at." % format(est_shares, ",.4f"))
+    if order_class in ("bracket", "oto"):
+        warnings.append("Once the buy fills, Alpaca places %s.%s" % (
+            "the take-profit and stop-loss orders for you; when one fills, the other is canceled" if order_class == "bracket" else
+            ("the take-profit order for you" if tp else "the stop-loss order for you"),
+            " They are good for today only too, so they end at today's close." if tif == "day" else
+            " They stay open until one fills or you cancel (Alpaca cancels open orders after 90 days)."))
+    if order_class == "oco":
+        warnings.append("When one of the two fills, Alpaca cancels the other.%s" % (
+            " Both are good for today only, so they end at today's close." if tif == "day" else
+            " They stay open until one fills or you cancel (Alpaca cancels open orders after 90 days)."))
+    if sl and order_class:
+        entry = (lim if typ == "limit" else now_buy) if side == "buy" else now_sell
+        if entry and (entry - sl) / entry < 0.005:
+            warnings.append("The stop-loss is less than 0.5% from the price, so ordinary moves could set it off.")
+        warnings.append("A stop-loss becomes a market order when the price reaches it, so in a fast drop it can sell below your stop price.")
     if mode == "live" and int(acct.get("daytrade_count") or 0) >= 3 and (f(acct.get("equity")) or 0) < 25000:
         warnings.append("You have made 3 or more day trades in 5 days. Another could flag the account as a pattern day trader.")
 
-    order = {"symbol": sym, "qty": str(qty), "side": side, "type": typ, "time_in_force": tif}
+    order = {"symbol": sym, "side": side, "type": "limit" if typ == "oco" else typ, "time_in_force": tif}
+    if notional:
+        order["notional"] = "%.2f" % amount
+    else:
+        order["qty"] = format(Decimal(str(qty)).normalize(), "f") if frac else str(qty)
     if lim and typ in ("limit", "stop_limit"):
-        order["limit_price"] = str(round(lim, 2))
+        order["limit_price"] = px(lim)
     if stp and typ in ("stop", "stop_limit"):
-        order["stop_price"] = str(round(stp, 2))
+        order["stop_price"] = px(stp)
     if ext:
         order["extended_hours"] = True
+    if order_class:
+        order["order_class"] = order_class
+        if tp:
+            order["take_profit"] = {"limit_price": px(tp)}
+        if sl:
+            order["stop_loss"] = {"stop_price": px(sl)}
+    # What happens at each exit, if everything fills at those prices: from the entry estimate for a new
+    # purchase, from your average cost for shares you already own.
+    basis = (ref if side == "buy" else avg)
+    shares = est_shares or 0
     pid = uuid.uuid4().hex[:20]
     summary = {"id": pid, "mode": mode, "symbol": sym, "side": side, "type": typ, "qty": qty, "limit": lim, "stop": stp,
+               "amount": amount, "estShares": round(est_shares, 6) if notional else None, "fractional": frac,
+               "orderClass": order_class, "tp": tp, "sl": sl,
+               "atTarget": round((tp - basis) * shares, 2) if tp and basis else None,
+               "atStop": round((sl - basis) * shares, 2) if sl and basis else None,
                "tif": tif, "ext": ext, "price": price, "bid": bid, "ask": ask, "estimate": value,
+               "priceSource": src, "priceAge": age, "tradeAge": trade_age,
                "buyingPower": bp, "warnings": warnings, "expiresIn": 60,
                # What the order changes, if it fills in full at the estimate. A sale's proceeds may take
                # a day to settle in a cash account, so they are not added to buying power here.
                "buyingPowerAfter": round(bp - value, 2) if side == "buy" else bp,
-               "sharesNow": held_total, "sharesAfter": held_total + qty if side == "buy" else held_total - qty,
+               "sharesNow": held_total, "sharesAfter": round(held_total + shares if side == "buy" else held_total - shares, 6),
                "avgCost": avg,
-               "realizedEstimate": round((ref - avg) * qty, 2) if side == "sell" and avg else None,
-               "pctOfEquity": round(value / (f(acct.get("equity")) or 1) * 100, 2) if f(acct.get("equity")) else None}
+               "realizedEstimate": round((ref - avg) * qty, 2) if side == "sell" and avg and typ != "oco" else None,
+               "pctOfEquity": round(value / (f(acct.get("equity")) or 1) * 100, 2) if f(acct.get("equity")) else None,
+               "order": order, "plan": tag}
     with _lock:
         for k in [k for k, v in _previews.items() if time.time() - v["t"] > 120]:
             _previews.pop(k, None)
-        _previews[pid] = {"t": time.time(), "order": order, "mode": mode, "summary": summary}
+        _previews[pid] = {"t": time.time(), "order": order, "mode": mode, "summary": summary, "tag": tag}
     log("preview", mode=mode, preview=pid, order=order, estimate=value)
     return summary
 
 
-def place(raw):
+def place(raw, on_placed=None):
+    """Send a reviewed preview to Alpaca, once. on_placed(tag, order) runs after Alpaca accepts it, for a tagged preview."""
     pid = str(raw.get("preview") or "")
     with _lock:
         p = _previews.pop(pid, None)                    # a preview can be placed once
@@ -310,7 +457,12 @@ def place(raw):
     except BrokerError as e:
         log("rejected", mode=p["mode"], preview=pid, order=order, error=str(e))
         raise
-    log("submitted", mode=p["mode"], preview=pid, order=order, id=o.get("id"), status=o.get("status"))
+    log("submitted", mode=p["mode"], preview=pid, order=order, id=o.get("id"), status=o.get("status"), **({"plan": p["tag"]} if p.get("tag") else {}))
+    if on_placed and p.get("tag"):
+        try:
+            on_placed(p["tag"], o)
+        except Exception:
+            pass                    # the order is placed either way; the plan just won't show it as done
     return slim_order(o)
 
 
@@ -463,17 +615,39 @@ def orders(raw=None):
 _sum_cache = {}
 
 
+_act = {}                      # (mode, key id, types) -> {"rows": [...], "token": id of the last row read}
+_act_lock = threading.Lock()
+ACT_PAGES = 100                # pages of 100 read per call; a longer history carries on at the next call
+
+
 def activities(types):
-    """Every account activity of these types, oldest first (up to 3,000)."""
-    out, token = [], None
-    for _ in range(30):
-        q = "/v2/account/activities?activity_types=%s&direction=asc&page_size=100" % types
-        page = call("GET", q + ("&page_token=" + urllib.parse.quote(token) if token else "")) or []
-        out += page
-        if len(page) < 100:
-            break
-        token = page[-1].get("id")
-    return out
+    """Every account activity of these types, oldest first, and whether that is the complete history.
+    Activities never change once recorded, so rows already read are kept and only newer ones are fetched.
+    A very long history is read 10,000 rows per call; until it is all in, complete is False."""
+    mode = mode_now()
+    key = (mode, (creds(mode) or ("",))[0], types)
+    with _act_lock:
+        c = _act.get(key) or {"rows": [], "token": None}
+        rows, token, complete = list(c["rows"]), c["token"], False
+        for _ in range(ACT_PAGES):
+            q = "/v2/account/activities?activity_types=%s&direction=asc&page_size=100" % types
+            page = call("GET", q + ("&page_token=" + urllib.parse.quote(token) if token else "")) or []
+            rows += page
+            if page:
+                token = page[-1].get("id")
+            if len(page) < 100:
+                complete = True
+                break
+        _act[key] = {"rows": rows, "token": token}
+    return rows, complete
+
+
+def history_start(fills, divs):
+    """The date of the oldest fill or dividend Pulse has read (rows are oldest first), as YYYY-MM-DD."""
+    days = [(fills[0].get("transaction_time") or "")[:10] if fills else "",
+            (divs[0].get("date") or (divs[0].get("transaction_time") or "")[:10]) if divs else ""]
+    days = [d for d in days if d]
+    return min(days) if days else None
 
 
 def summary(fresh=False):
@@ -484,11 +658,11 @@ def summary(fresh=False):
         return hit[1]
     acct = call("GET", "/v2/account")
     pos = call("GET", "/v2/positions") or []
-    fills = activities("FILL")
+    fills, fills_all = activities("FILL")
     try:
-        divs = activities("DIV,DIVCGL,DIVCGS,DIVFT,DIVNRA,DIVROC,DIVTW,DIVTXEX")
+        divs, divs_all = activities("DIV,DIVCGL,DIVCGS,DIVFT,DIVNRA,DIVROC,DIVTW,DIVTXEX")
     except BrokerError:
-        divs = activities("DIV")
+        divs, divs_all = activities("DIV")
     year = time.strftime("%Y")
     lots, real, real_ytd, closed, unmatched = {}, {}, {}, [], set()
     for a in fills:
@@ -542,7 +716,10 @@ def summary(fresh=False):
                       "dividends": round(sum(div.values()), 2), "dividendsYtd": round(sum(div_ytd.values()), 2)},
            "realizedBySymbol": {k: round(v, 2) for k, v in real.items()},
            "closed": closed[-50:][::-1], "income": income[-50:][::-1],
-           "fills": len(fills), "partial": sorted(unmatched)}
+           "fills": len(fills), "partial": sorted(unmatched),
+           # what the realized gains and dividends are built from, so the page can say so
+           "history": {"since": history_start(fills, divs), "complete": fills_all and divs_all,
+                       "fills": len(fills), "dividends": len(divs)}}
     _sum_cache[mode] = (time.time(), out)
     return out
 
