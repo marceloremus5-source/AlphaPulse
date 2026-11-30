@@ -1,0 +1,12 @@
+# Personal files that must never be part of the website image.
+broker_keys.json
+broker_state.json
+broker_log.jsonl
+alerts.json
+watchlist.json
+outlook_log.json*
+pulse.db*
+outbox/
+share/
+.claude/
+*.command
