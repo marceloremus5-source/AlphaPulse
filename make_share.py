@@ -24,6 +24,8 @@ style = re.search(r"<style>.*?</style>", src, re.S).group(0)
 body = re.search(r"<body>(.*)</body>", src, re.S).group(1)
 # The brokerage section trades a real account through this computer, so the shared copy leaves it out.
 body = re.sub(r'\s*<section class="card" id="sec-broker".*?</section>', "", body, flags=re.S).replace('<script src="broker.js"></script>', "")
+# So do the brokerage portfolio and order history, which read that same account.
+body = re.sub(r'\s*<section class="card" id="sec-(pf-\w+|orders)".*?</section>', "", body, flags=re.S).replace('<script src="portfolio.js"></script>', "")
 
 snap = {"savedAt": int(time.time() * 1000), "split": SPLIT, "quotes": {}, "data": {}}
 per = {}      # each ticker's data goes in its own file, loaded when the ticker is opened

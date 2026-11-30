@@ -225,6 +225,20 @@ table.rs{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
 .filing:hover b{text-decoration:underline} .filing .form{flex:none;min-width:58px;font-weight:700;color:var(--accent);font-size:12px}
 .filing span.t{color:var(--muted);font-size:12px;margin-left:auto;flex:none}
 #xcheck .ok{color:var(--up)} #xcheck .warn{color:var(--gold)}
+/* quote trust: source labels, feed health, stale prices */
+.src{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;background:#1a2540;color:#c5d0e6;vertical-align:1px}
+.src.live{background:#0d2a25;color:var(--up)} .src.delay{background:#2a230d;color:var(--gold)} .src.bad{background:#2c1418;color:var(--down)}
+.stale-px{opacity:.5;text-decoration:line-through;text-decoration-thickness:1px}
+.chip.stale .p{opacity:.5}
+#feedPill{cursor:pointer;font-weight:700;font-size:12px}
+#feedPill.live{color:var(--up);border-color:#1f5a47;background:#0d2a25} #feedPill.live i{background:var(--up)}
+#feedPill.poll{color:var(--gold);border-color:#5a4a1f;background:#2a230d} #feedPill.poll i{background:var(--gold)}
+#feedPill.down{color:var(--down);border-color:#5a2026;background:#2c1418} #feedPill.down i{background:var(--down);animation:pulse 1s infinite}
+@media (max-width:1100px){ #feedPill .wd{display:none} #feedPill{padding:0 11px} }   /* just the colored dot; the label is in its tooltip */
+@media (max-width:520px){ .views button{font-size:12px;padding:10px 2px} }
+.fh{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:6px}
+.fh div{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 12px;font-size:12.5px;color:#c5d0e6}
+.fh b{display:block;font-size:13.5px;color:var(--text);margin-bottom:2px}
 .learn{height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);font-size:12px;font-weight:700;display:flex;gap:6px;align-items:center}
 .learn:hover{background:#16213a}
 /* home */
@@ -295,6 +309,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
       <div class="drop" id="results"></div>
     </div>
     <div class="pill" id="status"><i></i><span>Connecting…</span></div>
+    <button class="pill" id="feedPill" title="Where prices come from and whether the connection is healthy" hidden><i></i><span></span></button>
     <div class="wl">
       <button id="wlBtn" aria-haspopup="true"><span style="color:var(--gold)">★</span> Watchlist <span class="count num" id="wlCount">0</span></button>
       <div class="drop" id="wlDrop"></div>
@@ -303,7 +318,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     <button class="learn" id="setBtn" aria-label="Settings" title="Settings"><span aria-hidden="true" style="color:var(--accent);font-size:15px">⚙</span> <span class="wd">Settings</span></button>
   </div>
 </header>
-<nav class="views" id="views" aria-label="Sections"><div class="vin"><button data-view="home">Home</button><button data-view="stock">Stock</button><button data-view="trade">Trade</button><button data-view="markets">Markets</button><button data-view="research">Research</button></div></nav>
+<nav class="views" id="views" aria-label="Sections"><div class="vin"><button data-view="home">Home</button><button data-view="stock">Stock</button><button data-view="trade">Trade</button><button data-view="portfolio" id="pfTab">Portfolio</button><button data-view="markets">Markets</button><button data-view="research">Research</button></div></nav>
 
 <div class="wrap">
   <div class="banner" id="banner"></div>
@@ -352,7 +367,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     <section class="card" id="st-general">
       <div class="ch"><h2>General</h2><small>Settings are saved in this browser</small></div>
       <div class="srow"><div class="lbl"><b>Start on</b><span>The view Pulse opens with.</span></div>
-        <select id="setStart"><option value="home">Home</option><option value="last">The view I used last</option><option value="stock">Stock</option><option value="trade">Trade</option><option value="markets">Markets</option><option value="research">Research</option></select></div>
+        <select id="setStart"><option value="home">Home</option><option value="last">The view I used last</option><option value="stock">Stock</option><option value="trade">Trade</option><option value="portfolio">Portfolio</option><option value="markets">Markets</option><option value="research">Research</option></select></div>
       <div class="srow"><div class="lbl"><b>Show my local time</b><span>Times are always shown in US Eastern time; this adds your own time beside them when it differs.</span></div>
         <label class="sw"><input type="checkbox" id="setLocal" aria-label="Show my local time"><i></i></label></div>
     </section>
@@ -362,6 +377,15 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
         <select id="setSpeed"><option value="live">Live streaming (fastest)</option><option value="normal">Every 5 seconds</option><option value="saver">Every 30 seconds</option></select></div>
       <div class="srow"><div class="lbl"><b>Check prices against Nasdaq</b><span>Every 15 seconds, compare the price with Nasdaq's real-time feed and show the bid and ask.</span></div>
         <label class="sw"><input type="checkbox" id="setXc" aria-label="Check prices against Nasdaq"><i></i></label></div>
+      <div class="srow" style="display:block"><div class="lbl"><b>Price sources and connection health</b><span>Every price is labeled with where it came from and how old it is. Prices that stop updating while the market is open are dimmed and crossed out, so a dropped connection never looks live.</span></div>
+        <div class="fh" id="feedHealth"></div></div>
+    </section>
+    <section class="card" id="st-workspace">
+      <div class="ch"><h2>Workspace</h2><small>Panel layouts and keyboard shortcuts</small></div>
+      <div class="srow"><div class="lbl"><b>Arrange panels</b><span>Reorder or hide the panels in each view, and save layouts by name.</span></div>
+        <button type="button" class="btn" id="setLayout">Customize layout</button></div>
+      <div class="srow"><div class="lbl"><b>Keyboard shortcuts</b><span>Press ? anywhere to see them.</span></div>
+        <button type="button" class="btn" id="setKeys">Show shortcuts</button></div>
     </section>
     <section class="card" id="st-chart">
       <div class="ch"><h2>Chart</h2><small>The buttons on the chart change these too</small></div>
@@ -421,8 +445,8 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     </section>
     <section class="card" id="st-about">
       <div class="ch"><h2>About Pulse</h2></div>
-      <p class="about">Quotes come from CNBC's real-time feed and are checked against Nasdaq. Charts come from CNBC; company data, options, analyst ratings, the economic calendar and the stock list from Nasdaq; filings from the SEC; headlines from Google News, Bing News, Nasdaq, Seeking Alpha and the publishers listed under Market news.</p>
-      <p class="about">Pulse is for information and practice only. It is not investment advice and it cannot place real trades.</p>
+      <p class="about">Quotes come from CNBC's real-time feed and are checked against Nasdaq. With an Alpaca account connected, Pulse also streams trades from Alpaca (IEX on the free plan, every US exchange on the paid plan) and uses whichever price is newer; each price shows its source. Charts come from CNBC; company data, options, analyst ratings, the economic calendar and the stock list from Nasdaq; filings from the SEC; headlines from Google News, Bing News, Nasdaq, Seeking Alpha and the publishers listed under Market news.</p>
+      <p class="about">Pulse is for information only and is not investment advice. Real orders go only through your own Alpaca account, which you connect in the Trade view.</p>
       <p class="about" id="acLegal" hidden><a href="/terms" target="_blank" rel="noopener">Terms of Service</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/disclaimer" target="_blank" rel="noopener">Investment disclaimer</a></p>
     </section>
   </div>
@@ -480,9 +504,39 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     <div class="news" id="mnews"><div class="none">Loading…</div></div>
   </section>
 
+  <section class="card" id="sec-pf-sum" data-sec>
+    <div class="ch"><h2>Portfolio</h2><span class="bk-mode practice" id="pfBadge" hidden>PRACTICE</span><small id="pfAsOf">Long-term holdings in your Alpaca account</small></div>
+    <div id="pfSum"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card" id="sec-pf-perf" data-sec>
+    <div class="ch"><h2>Performance</h2><small>Account value over time, from Alpaca</small></div>
+    <div id="pfPerf"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card" id="sec-pf-alloc" data-sec>
+    <div class="ch"><h2>Allocation</h2><small>Share of the account in each holding and in cash</small></div>
+    <div id="pfAlloc"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card" id="sec-pf-hold" data-sec>
+    <div class="ch"><h2>Holdings</h2><small>Cost basis, gains and income for each stock</small></div>
+    <div class="scroll" id="pfHold"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card" id="sec-pf-income" data-sec>
+    <div class="ch"><h2>Realized gains &amp; dividends</h2><small>Sales matched to purchases first in, first out</small></div>
+    <div id="pfIncome"><div class="none">Loading…</div></div>
+  </section>
+
   <section class="card" id="sec-broker" data-sec>
     <div class="ch"><h2>Brokerage account</h2><span class="bk-mode practice" id="bkBadge" hidden>PRACTICE</span><small>Real orders through your own Alpaca account</small></div>
     <div id="broker"><div class="none">Checking your brokerage connection…</div></div>
+  </section>
+
+  <section class="card" id="sec-orders" data-sec>
+    <div class="ch"><h2>Order history</h2><small id="ordNote">From Alpaca, checked against what Pulse sent</small></div>
+    <div id="orders"><div class="none">Loading…</div></div>
   </section>
 
   <section class="card" id="sec-paper" data-sec>
@@ -567,6 +621,8 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
 <script src="paper.js"></script>
 <script src="guide.js"></script>
 <script src="broker.js"></script>
+<script src="portfolio.js"></script>
+<script src="workspace.js"></script>
 
 <script>
 (() => {
@@ -724,6 +780,7 @@ function applyQuotes(r){
     S.q[q.symbol] = q; S.bad.delete(q.symbol);
   }
   (r.missing || []).forEach(s => S.bad.add(s));
+  S.feed = r.feed || null; S.baseAge = r.baseAge || 0;
   S.err = null; S.tick = Date.now();
   checkAlerts(); renderLive();
 }
@@ -735,7 +792,10 @@ function syncStream(){
   if (es) es.close();
   esKey = key;
   es = new EventSource('/api/stream?symbols=' + encodeURIComponent(key));
-  es.onmessage = e => { try{ applyQuotes(JSON.parse(e.data)); }catch{} };
+  S.stream = 'connecting';
+  es.onopen = () => { S.stream = 'open'; renderFresh(); };
+  es.onerror = () => { S.stream = es && es.readyState === 2 ? 'closed' : 'retry'; renderFresh(); };   // the browser retries by itself
+  es.onmessage = e => { try{ S.stream = 'open'; applyQuotes(JSON.parse(e.data)); }catch{} };
   return true;
 }
 async function pollQuotes(){
@@ -760,11 +820,62 @@ setInterval(() => {                          // watchdog: if pushed updates stop
 
 /* ---------- freshness and an independent price check (Nasdaq), with the live bid and ask ---------- */
 S.xc = {};
+const secsAgo = ms => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 2 ? 'just now' : s < 90 ? s + 's ago' : ago(ms); };
+// How far to trust what's on screen. Stale means the connection stopped bringing updates while prices should be moving.
+function trust(q){
+  if (SNAP) return {k: 'snap', label: 'Saved snapshot'};
+  if (!q || q.price == null) return {k: 'none', label: 'Unavailable'};
+  const m = mkt(q), age = S.tick ? (Date.now() - S.tick) / 1000 : 1e9, base = (S.baseAge || 0) + age, streaming = S.feed?.streaming;
+  const limit = m === 'open' ? 20 : m === 'closed' ? 180 : 60;
+  if (age > limit) return {k: 'stale', label: `Stale · no update for ${Math.round(age)}s`};
+  if (m !== 'closed' && !streaming && base > limit + 30) return {k: 'stale', label: `Stale · source not answering for ${Math.round(base)}s`};
+  if (q.src?.how === 'streamed') return {k: 'live', label: 'Real-time stream'};
+  if (!q.realTime) return {k: 'delay', label: 'Delayed'};
+  return {k: 'live', label: m === 'closed' ? 'Closing price' : 'Real-time'};
+}
+function srcText(q){
+  const s = q?.src || {};
+  if (s.how === 'streamed') return `${s.name}${/IEX/.test(s.coverage || '') ? ' (IEX trades only)' : ''}`;
+  return `${s.name || 'CNBC'} · polled`;
+}
+function feedPill(){
+  const el = $('#feedPill'); if (!el) return;
+  if (SNAP){ el.hidden = true; return; }
+  el.hidden = false;
+  const q = S.q[S.sym] || Object.values(S.q)[0], tr = q ? trust(q) : null, f = S.feed || {};
+  let c, t;
+  if (S.stream === 'retry' && S.set.speed === 'live'){ c = 'down'; t = 'Reconnecting…'; }
+  else if (tr && tr.k === 'stale'){ c = 'down'; t = 'Prices stale'; }
+  else if (f.streaming){ c = 'live'; t = f.name; }
+  else { c = 'poll'; t = 'CNBC · polled'; }
+  el.className = 'pill ' + c;
+  setH(el.querySelector('span'), `<span class="wd">${esc(t)}</span>${c === 'down' ? '' : ''}`);
+  el.title = (f.streaming ? `Streaming from ${f.name}: ${f.coverage}. ` : 'Polling CNBC every few seconds. ') + (f.error && !window.PULSE_USER ? f.error : '');
+  el.setAttribute('aria-label', 'Price feed: ' + t);
+}
+function renderFeedHealth(){
+  const box = $('#feedHealth'); if (!box) return;
+  const f = S.feed || {}, q = S.q[S.sym], tr = q ? trust(q) : null, own = !window.PULSE_USER;
+  const conn = SNAP ? 'Saved snapshot, no live connection' : S.set.speed !== 'live' ? `Asking every ${S.set.speed === 'saver' ? 30 : 5} seconds` : ({open: 'Connected', retry: 'Disconnected, reconnecting', connecting: 'Connecting', closed: 'Closed'})[S.stream] || 'Not connected';
+  const stream = !own ? 'Not available on the website' : f.streaming ? `Streaming · ${f.symbols} of ${f.cap} stocks · ${f.coverage}`
+    : f.state === 'off' && !f.error ? 'Turned off (data_feed is "off")' : f.state === 'idle' ? 'Ready, waiting for a page' : f.state === 'connecting' ? 'Connecting…' : (f.error || 'Not connected');
+  setH(box, `<div><b>Page connection</b>${esc(conn)}${S.tick ? ` · last update ${secsAgo(S.tick)}` : ''}</div>
+    <div><b>Alpaca stream</b>${esc(stream)}${f.streaming && f.since ? ` · since ${esc(fLT.format(new Date(f.since)))}` : ''}</div>
+    <div><b>CNBC (base and fallback)</b>Consolidated US quotes, polled · ${S.baseAge > 30 ? `<span class="down">not answering for ${Math.round(S.baseAge)}s</span>` : 'answering'}</div>
+    <div><b>${esc(S.sym || 'This stock')}</b>${q ? `${esc(srcText(q))} · ${esc(tr.label)}${q.src?.t ? ' · last trade ' + secsAgo(q.src.t) : ''}` : 'No quote yet'}</div>`);
+}
 function renderFresh(){
+  feedPill();
+  if (S.viewTab === 'settings') renderFeedHealth();
+  const pe = $('#price');
+  document.querySelectorAll('#strip .chip').forEach(c => c.classList.toggle('stale', ['stale', 'none'].includes(trust(S.q[c.dataset.sym]).k)));
   const el = $('#xcheck'); if (!el || SNAP || !S.sym) return;
-  const q = S.q[S.sym], x = S.xc[S.sym], m = mkt(q), parts = [];
-  if (S.tick){ const age = Math.round((Date.now() - S.tick) / 1000);
-    parts.push(m === 'open' && age > 15 ? `<span class="warn">● Waiting for new data, last update ${age}s ago</span>` : `<span class="ok">●</span> Live · updated ${age < 2 ? 'just now' : age + 's ago'}`); }
+  const q = S.q[S.sym], x = S.xc[S.sym], m = mkt(q), parts = [], tr = trust(q);
+  pe.classList.toggle('stale-px', tr.k === 'stale');
+  if (S.tick && q){
+    parts.push(`<span class="src ${tr.k === 'live' ? 'live' : tr.k === 'delay' ? 'delay' : 'bad'}">● ${esc(tr.label)}</span> ${esc(srcText(q))}${q.src?.t && m !== 'closed' ? ' · last trade ' + secsAgo(q.src.t) : ''} · updated ${secsAgo(S.tick)}`);
+    if (q.bid && q.ask && m !== 'closed' && !(S.set.xcheck && x && x.bid)) parts.push(`Bid ${usd(q.bid)}${q.bidSize ? ' × ' + q.bidSize : ''} · Ask ${usd(q.ask)}${q.askSize ? ' × ' + q.askSize : ''} <span class="muted">(${esc(q.quoteSrc || '')})</span>`);
+  }
   if (S.set.xcheck && x && x.price != null && q){
     if (x.bid && x.ask && m !== 'closed') parts.push(`Bid ${usd(x.bid)}${x.bidSize ? ' × ' + Math.round(x.bidSize).toLocaleString() : ''} · Ask ${usd(x.ask)}${x.askSize ? ' × ' + Math.round(x.askSize).toLocaleString() : ''}`);
     const d = Math.abs(x.price - q.price), tol = Math.max(0.05, q.price * 0.0005);
@@ -1057,7 +1168,7 @@ function renderHead(){
   // After the close the feed sends a date with no time; show it as that day's close.
   const dOnly = /^(\d{4})-(\d\d)-(\d\d)$/.exec(q.time || '');
   const t = dOnly ? null : q.time ? new Date(q.time) : null;
-  setText($('#asof'), (dOnly ? `At the close, ${fLocalD.format(new Date(+dOnly[1], +dOnly[2] - 1, +dOnly[3], 12))}` : t && !isNaN(t) ? `As of ${both(t)}, ${fD.format(t)}` : '') + ' · ' + (SNAP ? 'Saved snapshot' : q.realTime ? 'Real-time' : 'Delayed') + (q.exchange ? ' · ' + q.exchange : ''));
+  setText($('#asof'), (dOnly ? `At the close, ${fLocalD.format(new Date(+dOnly[1], +dOnly[2] - 1, +dOnly[3], 12))}` : t && !isNaN(t) ? `As of ${both(t)}, ${fD.format(t)}` : '') + ' · ' + (SNAP ? 'Saved snapshot' : srcText(q) + (q.realTime || q.src?.how === 'streamed' ? '' : ' · Delayed')) + (q.exchange ? ' · listed on ' + q.exchange : ''));
   const x = q.ext, showExt = x && q.status !== 'REG_MKT' && x.price != null;
   setH($('#ext'), showExt ? `${x.type === 'PRE_MKT' ? 'Pre-market' : 'After hours'}: <b>${usd(x.price)}</b> <span class="${cls(x.change)}">${signed(x.change)} (${pct(x.changePct)})</span>` : '');
 }
@@ -1762,14 +1873,17 @@ const {renderPaperLive, paperSyms} = paperApi; AP.paper = paperApi;
 
 /* ---------- views: the page is split into four so nothing is a long scroll ---------- */
 const VIEW = {'sec-chart': 'stock', 'sec-outlook': 'stock', 'sec-rel': 'stock', 'sec-tech': 'stock',
-  'sec-broker': 'trade', 'sec-paper': 'trade', 'sec-options': 'trade',
+  'sec-broker': 'trade', 'sec-orders': 'trade', 'sec-paper': 'trade', 'sec-options': 'trade',
+  'sec-pf-sum': 'portfolio', 'sec-pf-perf': 'portfolio', 'sec-pf-alloc': 'portfolio', 'sec-pf-hold': 'portfolio', 'sec-pf-income': 'portfolio',
   'sec-markets': 'markets', 'sec-mnews': 'markets', 'sec-screener': 'markets', 'sec-movers': 'markets',
   'sec-home': 'home', 'sec-settings': 'settings',
   'sec-company': 'research', 'sec-events': 'research', 'sec-why': 'research', 'sec-news': 'research', 'sec-prem': 'research'};
 function setView(v){
   if (!Object.values(VIEW).includes(v)) v = 'stock';
   S.viewTab = v; store.set('ap.view', v);
-  for (const [id, view] of Object.entries(VIEW)){ const el = $('#' + id); if (el) el.hidden = view !== v || (!!SNAP && (id === 'sec-screener' || id === 'sec-broker')); }
+  if (v === 'portfolio' && !$('#pfTab')) v = 'trade';
+  const off = AP.layoutHidden ? AP.layoutHidden(v) : new Set();
+  for (const [id, view] of Object.entries(VIEW)){ const el = $('#' + id); if (el) el.hidden = view !== v || off.has(id) || (!!SNAP && (id === 'sec-screener' || id === 'sec-broker')); }
   document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $('#setBtn').classList.toggle('on', v === 'settings');
   $('#strip').hidden = v === 'home' || v === 'settings';
@@ -1779,7 +1893,7 @@ function setView(v){
   AP.onView.forEach(f => f(v));
   scheduleDraw();
 }
-AP.setView = setView;
+AP.setView = setView; AP.VIEW = VIEW;
 AP.onLive.push(renderPaperLive);
 
 /* ---------- Home: the day at a glance ---------- */
@@ -1877,6 +1991,7 @@ function notifyState(){
   return Notification.permission;          // 'granted', 'denied' or 'default'
 }
 function renderSettings(){
+  renderFeedHealth();
   $('#setStart').value = S.set.startView; $('#setLocal').checked = S.set.localTime !== false;
   $('#setSpeed').value = S.set.speed; $('#setXc').checked = !!S.set.xcheck;
   $('#setRange').value = S.range; $('#setMode').value = S.mode;
@@ -1894,6 +2009,7 @@ function renderSettings(){
   $('#setExportRow').hidden = $('#setImportRow').hidden = !!SNAP;      // the shared copy cannot save or open files
   if (SNAP){ $('#setSpeed').disabled = $('#setXc').disabled = true; }
 }
+$('#feedPill').addEventListener('click', () => { if (S.viewTab !== 'settings') S.prevView = S.viewTab; setView('settings'); $('#st-live').scrollIntoView({block: 'start'}); });
 $('#setBtn').addEventListener('click', () => { setView(S.viewTab === 'settings' ? (S.prevView || 'home') : (S.prevView = S.viewTab, 'settings')); window.scrollTo(0, 0); });
 $('#sec-settings').addEventListener('change', e => {
   const t = e.target;
@@ -2005,10 +2121,13 @@ pollQuotes();
 loadMacro();
 syncState();
 loadServerAlerts();
-Object.assign(AP, {S, $, esc, store, getJSON, cached, fetchMarket, select, usd, money, pct, pp, cls, sgn, vol, both, mkt, saveState, toast, SNAP, fLocalD, isoDay, ymd, setCollapsed, renderWl});
+Object.assign(AP, {S, $, esc, store, getJSON, cached, fetchMarket, select, usd, money, pct, pp, cls, sgn, vol, both, mkt, saveState, toast, SNAP, fLocalD, isoDay, ymd, setCollapsed, renderWl, fT, fDY, setH});
 loadMarketNews();
 if (window.AlphaGuide) AP.guide = window.AlphaGuide(AP);
 if (window.AlphaBroker) AP.broker = window.AlphaBroker(AP);
+AP.portfolio = window.AlphaPortfolio ? window.AlphaPortfolio(AP) : null;
+if (!AP.portfolio){ ['sec-pf-sum', 'sec-pf-perf', 'sec-pf-alloc', 'sec-pf-hold', 'sec-pf-income', 'sec-orders'].forEach(id => $('#' + id)?.remove()); $('#pfTab')?.remove(); if (S.viewTab === 'portfolio') setView('trade'); }
+if (window.AlphaWorkspace) AP.workspace = window.AlphaWorkspace(AP);
 })();
 </script>
 <script>

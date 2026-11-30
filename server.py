@@ -24,6 +24,7 @@ import gzip
 import subprocess
 import broker
 import accounts
+import feed
 import html as htmllib
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
@@ -140,11 +141,11 @@ def attempt(fn, *a):
 
 # ----------------------------------------------------------------- quotes
 
-def quotes(symbols):
+def quotes(symbols, ttl=1.5):
     url = ("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol"
            "?symbols=" + urllib.parse.quote("|".join(symbols)) +
            "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1")
-    data = json.loads(fetch(url, 1.5))
+    data = json.loads(fetch(url, ttl))
     rows = data.get("FormattedQuoteResult", {}).get("FormattedQuote", [])
     if isinstance(rows, dict):
         rows = [rows]
@@ -194,8 +195,55 @@ def quotes(symbols):
             "dividend": {"exDate": ev.get("div_ex_date"),
                          "amount": num(ev.get("div_amount"))} if ev.get("div_ex_date") else None,
         })
+    overlay(out)
     return {"quotes": out, "missing": [s for s in symbols if s not in seen],
-            "serverTime": int(time.time() * 1000)}
+            "serverTime": int(time.time() * 1000), "feed": feed_health()}
+
+
+def iso_et(ms):
+    return dt.datetime.fromtimestamp(ms / 1000, NYZ).isoformat(timespec="milliseconds")
+
+
+def feed_health():
+    h = feed.market.health()
+    return dict(h, streaming=h["state"] == "live", fallback="CNBC (polled every few seconds)")
+
+
+def overlay(rows):
+    """Label every quote with where it came from, and use a newer Alpaca stream trade when one is available.
+    CNBC stays the base (name, previous close, ranges, statistics); the stream only replaces the last price."""
+    h = feed.market.health()
+    now = time.time() * 1000
+    for q in rows:
+        t = et_ms(q.get("time")) if "T" in (q.get("time") or "") else None
+        q["src"] = {"name": "CNBC", "how": "polled", "realTime": q.get("realTime"), "t": t,
+                    "coverage": "Consolidated US price" if q.get("realTime") else "Delayed price"}
+        tr, qu = (None, None) if PUBLIC else feed.market.latest(q["symbol"])
+        if qu and qu.get("bp") and qu.get("ap") and qu.get("t") and now - qu["t"] < 120000:
+            q["bid"], q["ask"], q["bidSize"], q["askSize"] = qu["bp"], qu["ap"], qu.get("bs"), qu.get("as")
+            q["quoteSrc"] = h["name"]
+        if not tr or not tr.get("p"):
+            continue
+        st, p = q.get("status"), tr["p"]
+        if st == "REG_MKT" and tr["t"] > (t or 0):
+            q["price"], q["time"] = p, iso_et(tr["t"])
+            if q.get("prevClose"):
+                q["change"] = round(p - q["prevClose"], 4)
+                q["changePct"] = round((p / q["prevClose"] - 1) * 100, 4)
+            if q.get("high") is not None and p > q["high"]:
+                q["high"] = p
+            if q.get("low") is not None and p < q["low"]:
+                q["low"] = p
+            q["src"] = {"name": h["name"], "how": "streamed", "realTime": True, "t": tr["t"], "coverage": h["coverage"], "venue": tr.get("x")}
+        elif st in ("PRE_MKT", "POST_MKT") and q.get("ext"):
+            x = q["ext"]
+            xt = et_ms(x.get("time")) if "T" in (x.get("time") or "") else None
+            if tr["t"] > (xt or 0):
+                x["price"], x["time"] = p, iso_et(tr["t"])
+                if q.get("price"):
+                    x["change"] = round(p - q["price"], 4)
+                    x["changePct"] = round((p / q["price"] - 1) * 100, 4)
+                x["src"] = h["name"]
 
 
 def qdate(q):
@@ -1847,7 +1895,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json({"user": user} if user else {"error": "not logged in"}, 200 if user else 401)
             return True
         # owner-only features of the personal app are not part of the website
-        if (u.path.startswith(("/api/broker", "/api/alerts", "/snap/")) or u.path in ("/share", "/broker.js")):
+        if (u.path.startswith(("/api/broker", "/api/alerts", "/snap/")) or u.path in ("/share", "/broker.js", "/portfolio.js")):
             self.json({"error": "not found"}, 404)
             return True
         if u.path.startswith("/api/") and not user:
@@ -1953,12 +2001,15 @@ class Handler(BaseHTTPRequestHandler):
         last, sent, start = None, 0.0, time.time()
         while time.time() - start < 600:             # the page reconnects by itself after ten minutes
             _last_hit[0] = time.time()
-            r = attempt(quotes, syms)
+            if not PUBLIC:                           # Alpaca data is licensed to you alone, never served on the public site
+                feed.market.request(syms)
+            live = feed.market.live() and not PUBLIC
+            r = attempt(quotes, syms, 4 if live else 1.5)   # with the stream on, CNBC is only the base and the fallback
             st = None
             if r:
-                key = json.dumps([(q["symbol"], q["price"], q.get("volume"), q.get("time"), (q.get("ext") or {}).get("price"))
-                                  for q in r["quotes"]])
-                if key != last or time.time() - sent > 20:
+                key = json.dumps([(q["symbol"], q["price"], q.get("volume"), q.get("time"), (q.get("ext") or {}).get("price"), q.get("bid"), q.get("ask"))
+                                  for q in r["quotes"]] + [r["feed"]["state"], r["feed"]["error"]])
+                if key != last or time.time() - sent > 10:   # a heartbeat at least every 10 s, so the page can tell a quiet market from a dead stream
                     self.wfile.write(("data: " + json.dumps(r, separators=(",", ":")) + "\n\n").encode())
                     self.wfile.flush()
                     last, sent = key, time.time()
@@ -1968,16 +2019,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
             ny = ny_now()
             busy = trading_day(ny.date()) and 4 <= ny.hour < 20
-            time.sleep(2 if st == "REG_MKT" else 5 if busy else 30)
+            time.sleep((0.5 if live else 2) if st == "REG_MKT" else (1 if live else 5) if busy else 10 if live else 30)
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(u.query)
         arg = lambda k: (qs.get(k) or [""])[0].strip()
-        if u.path in ("/api/broker/status", "/api/broker/portfolio") and not PUBLIC:
+        bget = {"/api/broker/status": broker.status, "/api/broker/portfolio": broker.portfolio, "/api/broker/orders": broker.orders,
+                "/api/broker/summary": lambda: broker.summary(arg("fresh") == "1"), "/api/broker/performance": lambda: broker.performance(arg("period").upper()),
+                "/api/broker/events": lambda: dict(feed.trades.since(int(arg("since")) if arg("since").isdigit() else 0), started=feed.trades.start() or True)}
+        if u.path in bget and not PUBLIC:
             if not self.broker_ok(False):
                 return self.json({"error": "not allowed"}, 403)
-            return self.broker_reply(broker.status if u.path.endswith("status") else broker.portfolio)
+            return self.broker_reply(bget[u.path])
         if u.path.startswith("/api/"):
             _last_hit[0] = time.time()
         if PUBLIC:
@@ -1992,6 +2046,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.stream(syms) if syms else self.json({"error": "no symbols"}, 400)
             if u.path == "/api/marketnews":
                 return self.json(market_news())
+            if u.path == "/api/feed":
+                return self.json(feed_health())
             if u.path in ("/", "/index.html", "/share"):
                 name = os.path.join("share", "AlphaPulse.html") if u.path == "/share" else "index.html"
                 with open(os.path.join(ROOT, name), "rb") as f:
@@ -1999,13 +2055,15 @@ class Handler(BaseHTTPRequestHandler):
             if u.path.startswith("/snap/") and u.path.endswith(".json") and SYM_RE.match(u.path[6:-5]):
                 with open(os.path.join(ROOT, "share", "snap", u.path[6:]), "rb") as f:
                     return self.send(200, f.read(), "application/json")
-            if u.path in ("/paper.js", "/guide.js", "/broker.js"):
+            if u.path in ("/paper.js", "/guide.js", "/broker.js", "/portfolio.js", "/workspace.js"):
                 with open(os.path.join(ROOT, u.path[1:]), "rb") as f:
                     return self.send(200, f.read(), "text/javascript; charset=utf-8")
             if u.path == "/api/quotes":
                 syms = clean_symbols(arg("symbols"))
                 if not syms:
                     return self.json({"error": "no symbols"}, 400)
+                if not PUBLIC:
+                    feed.market.request(syms)
                 return self.json(quotes(syms))
             if u.path == "/api/search":
                 q = arg("q")[:40]
@@ -2076,6 +2134,7 @@ if __name__ == "__main__":
     threading.Thread(target=prewarm, daemon=True).start()
     if not PUBLIC:                                   # Mac and phone alerts belong to the personal app
         threading.Thread(target=alert_loop, daemon=True).start()
+        feed.trades.start()                          # order updates from Alpaca, once keys are set up
     print("Pulse %s running at http://%s:%d  (Ctrl+C to stop)" % ("website" if PUBLIC else "app", "localhost" if HOST == "127.0.0.1" else HOST, PORT), flush=True)
     try:
         srv.serve_forever()

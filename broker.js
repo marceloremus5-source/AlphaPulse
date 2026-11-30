@@ -106,7 +106,12 @@ function render(){
     const what = `${pv.side === 'buy' ? 'Buy' : 'Sell'} ${pv.qty} ${esc(pv.symbol)} ${({market: 'at market', limit: 'with a limit of ' + usd(pv.limit), stop: 'with a stop at ' + usd(pv.stop), stop_limit: 'with a stop at ' + usd(pv.stop) + ' and a limit of ' + usd(pv.limit)})[pv.type]}`;
     h += `<div class="bk-pv ${pv.mode === 'live' ? 'live' : ''}" role="alertdialog" aria-label="Order review"><h3>${what}</h3>
       <div class="num" style="font-size:13.5px;color:#c5d0e6">Estimated ${pv.side === 'buy' ? 'cost' : 'proceeds'}: <b>${usd(pv.estimate)}</b> · last ${usd(pv.price)}${pv.bid ? ` · bid ${usd(pv.bid)} · ask ${usd(pv.ask)}` : ''} · ${pv.tif === 'gtc' ? 'good until canceled' : 'good for today'}${pv.ext ? ', including extended hours' : ''}</div>
-      <div class="num" style="font-size:12.5px;color:var(--muted);margin-top:4px">${pv.mode === 'live' ? 'Real money' : 'Practice account'} · buying power ${usd(pv.buyingPower || 0)}</div>
+      <div class="num" style="font-size:12.5px;color:var(--muted);margin-top:4px">${pv.mode === 'live' ? 'Real money' : 'Practice account'}</div>
+      <div class="stats" style="margin:10px 0 0;padding-top:10px">
+        <div class="stat"><span>Buying power</span><b class="num">${usd(pv.buyingPower || 0)} → ${usd(pv.buyingPowerAfter ?? pv.buyingPower ?? 0)}</b><span class="num">${pv.side === 'buy' ? `uses ${usd(pv.estimate)}` : 'sale proceeds may take a day to settle'}</span></div>
+        <div class="stat"><span>${esc(pv.symbol)} shares</span><b class="num">${pv.sharesNow ?? 0} → ${pv.sharesAfter ?? '—'}</b><span class="num">${pv.avgCost ? 'avg cost ' + usd(pv.avgCost) : 'new position'}</span></div>
+        <div class="stat"><span>Size</span><b class="num">${pv.pctOfEquity != null ? pv.pctOfEquity.toFixed(1) + '% of account' : '—'}</b><span class="num">limit ${usd((st.limits || {}).maxOrderValue || 0)} per order</span></div>
+        ${pv.realizedEstimate != null ? `<div class="stat"><span>Estimated realized gain</span><b class="num ${cls(pv.realizedEstimate)}">${sgn(pv.realizedEstimate)}${usd(Math.abs(pv.realizedEstimate))}</b><span class="num">against your average cost</span></div>` : ''}</div>
       ${pv.warnings.length ? '<ul>' + pv.warnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>' : ''}
       <div class="acts"><button class="btn ${pv.side === 'buy' ? 'buy' : 'sell'}" data-bk="place" ${busy || !left ? 'disabled' : ''}>${pv.mode === 'live' ? 'Place real order' : 'Place practice order'}</button>
       <button class="btn ghost" data-bk="cancelpv">Cancel</button><span class="note num" style="margin:0">${left ? `Valid for ${left}s` : 'Expired: review the order again'}</span></div></div>`;
@@ -115,15 +120,13 @@ function render(){
   // orders and positions
   const P = pf || {positions: [], open: [], recent: []};
   h += `<div class="sub2" style="margin-top:18px">Open orders${P.open.length ? ` <button class="btn ghost" data-bk="cancelall" style="margin-left:8px;height:28px">Cancel all</button>` : ''}</div>`;
-  h += P.open.length ? P.open.map(o => `<div class="ev"><div><b>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty} ${esc(o.symbol)} · ${esc(o.type.replace('_', ' '))}${o.limit ? ' ' + usd(o.limit) : ''}${o.stop ? ' stop ' + usd(o.stop) : ''}</b><span>${esc(o.status.replace(/_/g, ' '))}${o.filled ? `, ${o.filled} filled` : ''} · placed ${esc(when(o.created))}</span></div><button class="btn ghost" data-bk="cancel" data-id="${esc(o.id)}">Cancel</button></div>`).join('')
+  h += P.open.length ? P.open.map(o => `<div class="ev"><div><b>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty} ${esc(o.symbol)} · ${esc(o.type.replace('_', ' '))}${o.limit ? ' ' + usd(o.limit) : ''}${o.stop ? ' stop ' + usd(o.stop) : ''}</b><span>${esc(o.status.replace(/_/g, ' '))}${o.filled ? ` · <span class="ord-prog" aria-hidden="true"><i style="width:${Math.min(100, o.filled / o.qty * 100).toFixed(0)}%"></i></span>${o.filled} of ${o.qty} filled${o.avgPrice ? ' at avg ' + usd(o.avgPrice) : ''}, ${o.qty - o.filled} still working` : ''} · placed ${esc(when(o.created))}</span></div><button class="btn ghost" data-bk="cancel" data-id="${esc(o.id)}">Cancel</button></div>`).join('')
     : '<div class="none">No open orders.</div>';
-  h += '<div class="sub2" style="margin-top:16px">Positions</div>';
+  h += `<div class="sub2" style="margin-top:16px">Positions <button class="btn ghost" data-bk="toportfolio" style="margin-left:8px;height:28px">Cost basis, gains and income in Portfolio →</button></div>`;
   h += P.positions.length ? `<div class="scroll"><table class="rs num"><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Value</th><th>Today</th><th>Total gain / loss</th><th></th></tr>${P.positions.map(p =>
     `<tr><td>${esc(p.symbol)}</td><td>${p.qty}</td><td>${usd(p.avgPrice)}</td><td>${usd(p.price)}</td><td>${usd(p.value)}</td><td class="${cls(p.dayPl)}">${p.dayPl == null ? '—' : sgn(p.dayPl) + usd(Math.abs(p.dayPl))}</td><td class="${cls(p.pl)}">${sgn(p.pl)}${usd(Math.abs(p.pl))} (${pct(p.plPct)})</td><td><button class="btn ghost" data-bk="sellall" data-s="${esc(p.symbol)}" data-qty="${p.available ?? p.qty}" style="height:30px">Sell…</button></td></tr>`).join('')}</table></div>`
     : '<div class="none">No positions.</div>';
-  h += '<div class="sub2" style="margin-top:16px">Recent orders</div>';
-  h += P.recent.length ? P.recent.slice(0, 10).map(o => `<div class="fact"><span class="num">${esc(when(o.filledAt || o.created))} · ${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty} ${esc(o.symbol)} · ${esc(o.status.replace(/_/g, ' '))}${o.avgPrice ? ' at ' + usd(o.avgPrice) : ''}</span></div>`).join('')
-    : '<div class="none">No recent orders.</div>';
+  // Past orders are in the Order history panel below, reconciled with Alpaca's records.
   // mode switch
   h += `<div class="sub2" style="margin-top:18px">Account mode</div>`;
   if (live()) h += `<div class="hm-acts" style="margin-top:0"><button class="btn" data-bk="topractice">Switch to the practice account</button></div>`;
@@ -187,6 +190,7 @@ box.addEventListener('click', async e => {
     else if (a === 'cancelall'){ if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Press again to cancel every open order'; return; } await api('cancel', {id: 'all'}); say('Cancel requests sent for all open orders.'); load(); }
     else if (a === 'sellall'){ Object.assign(ticket, {sym: b.dataset.s, side: 'sell', qty: String(Math.floor(+b.dataset.qty)), type: 'market'}); pv = null; say('The ticket is filled in to sell the whole position. Press Review order to see the details.'); render(); $('#bkForm').scrollIntoView({block: 'center'}); }
     else if (a === 'tolive'){ st = await api('mode', {mode: 'live', confirm: $('#bkConfirm').value}); pv = null; say('Switched to real money.'); load(); }
+    else if (a === 'toportfolio'){ AP.setView('portfolio'); window.scrollTo({top: 0}); }
     else if (a === 'topractice'){ st = await api('mode', {mode: 'practice'}); pv = null; say('Switched to the practice account.'); load(); }
   }catch(err){ say(err.message, true); render(); }
 });
@@ -194,5 +198,12 @@ AP.onView.push(v => { if (v === 'trade') load(); });
 AP.onSelect.push(() => { if (!ticket.qty && !pv){ ticket.sym = S.sym; if (S.viewTab === 'trade') render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.viewTab === 'trade') load(); });
 if (S.viewTab === 'trade') load(); else render();
-return {load};
+// Fill in the ticket from a keyboard shortcut: the selected stock, Buy or Sell, cursor in Shares.
+function prefill(side){
+  if (!st || !st.configured) return false;
+  readTicket(); Object.assign(ticket, {sym: S.sym || ticket.sym, side}); pv = null; say(''); render();
+  const q = $('#bkQty'); if (q){ q.scrollIntoView({block: 'center'}); q.focus(); }
+  return true;
+}
+return {load, prefill};
 };

@@ -32,12 +32,15 @@ TEMPLATE = {
         "   paste them into live_key_id and live_secret, and set allow_live to true.",
         "4. Save this file, then press Check connection in the Trade view.",
         "max_order_value is the largest single order the app will send, in dollars. max_orders_per_day limits",
-        "real-money orders per day. Change them here; the app re-reads this file every time you press Check connection."],
+        "real-money orders per day. Change them here; the app re-reads this file every time you press Check connection.",
+        "data_feed picks the live price stream: \"iex\" (free plan, IEX exchange only, up to 30 stocks at once),",
+        "\"sip\" (Alpaca's paid plan, every US exchange) or \"off\" (use only the CNBC prices)."],
     "practice_key_id": "", "practice_secret": "",
     "live_key_id": "", "live_secret": "",
     "allow_live": False,
     "max_order_value": 1000,
     "max_orders_per_day": 20,
+    "data_feed": "iex",
 }
 
 _lock = threading.Lock()
@@ -144,7 +147,9 @@ def slim_order(o):
             "qty": f(o.get("qty")), "filled": f(o.get("filled_qty")), "avgPrice": f(o.get("filled_avg_price")),
             "limit": f(o.get("limit_price")), "stop": f(o.get("stop_price")), "status": o.get("status"),
             "tif": o.get("time_in_force"), "ext": bool(o.get("extended_hours")),
-            "created": o.get("created_at") or o.get("submitted_at"), "filledAt": o.get("filled_at")}
+            "created": o.get("created_at") or o.get("submitted_at"), "filledAt": o.get("filled_at"),
+            "updated": o.get("updated_at"), "canceledAt": o.get("canceled_at"),
+            "app": str(o.get("client_order_id") or "").startswith("ap-")}
 
 
 def status():
@@ -240,17 +245,17 @@ def preview(raw, last_price):
     acct = call("GET", "/v2/account", mode=mode)
     if acct.get("trading_blocked") or acct.get("account_blocked"):
         raise BrokerError("Alpaca has blocked trading on this account. Check your Alpaca dashboard.")
+    bp = f(acct.get("buying_power")) or 0
+    held, held_total, avg = 0.0, 0.0, None
+    try:
+        p = call("GET", "/v2/positions/%s" % urllib.parse.quote(sym), mode=mode)
+        held, held_total, avg = f(p.get("qty_available")) or 0, f(p.get("qty")) or 0, f(p.get("avg_entry_price"))
+    except BrokerError:
+        pass
     if side == "buy":
-        bp = f(acct.get("buying_power")) or 0
         if value > bp:
             raise BrokerError("Not enough buying power: this order is about $%s and you have $%s." % (format(value, ",.2f"), format(bp, ",.2f")))
     else:
-        held = 0.0
-        try:
-            p = call("GET", "/v2/positions/%s" % urllib.parse.quote(sym), mode=mode)
-            held = f(p.get("qty_available")) or 0
-        except BrokerError:
-            held = 0.0
         if qty > held:
             raise BrokerError("You can sell at most %s shares of %s (short selling is turned off in this app)." % (format(held, "g"), sym))
 
@@ -273,7 +278,14 @@ def preview(raw, last_price):
     pid = uuid.uuid4().hex[:20]
     summary = {"id": pid, "mode": mode, "symbol": sym, "side": side, "type": typ, "qty": qty, "limit": lim, "stop": stp,
                "tif": tif, "ext": ext, "price": price, "bid": bid, "ask": ask, "estimate": value,
-               "buyingPower": f(acct.get("buying_power")), "warnings": warnings, "expiresIn": 60}
+               "buyingPower": bp, "warnings": warnings, "expiresIn": 60,
+               # What the order changes, if it fills in full at the estimate. A sale's proceeds may take
+               # a day to settle in a cash account, so they are not added to buying power here.
+               "buyingPowerAfter": round(bp - value, 2) if side == "buy" else bp,
+               "sharesNow": held_total, "sharesAfter": held_total + qty if side == "buy" else held_total - qty,
+               "avgCost": avg,
+               "realizedEstimate": round((ref - avg) * qty, 2) if side == "sell" and avg else None,
+               "pctOfEquity": round(value / (f(acct.get("equity")) or 1) * 100, 2) if f(acct.get("equity")) else None}
     with _lock:
         for k in [k for k, v in _previews.items() if time.time() - v["t"] > 120]:
             _previews.pop(k, None)
@@ -397,3 +409,153 @@ def set_mode(raw):
         _previews.clear()
     log("mode", mode=m)
     return status()
+
+
+# ----------------------------------------------------------------- order history and portfolio figures
+
+def logged_submissions(mode, days=90):
+    """Order ids this app sent to Alpaca, from broker_log.jsonl: {id: time}."""
+    out, cut = {}, time.time() - days * 86400
+    try:
+        with open(LOG_PATH, encoding="utf-8") as fh:
+            for line in fh:
+                if "submitted" not in line:
+                    continue
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if e.get("event") != "submitted" or e.get("mode") != mode or not e.get("id"):
+                    continue
+                try:
+                    t = time.mktime(time.strptime(e["t"][:19], "%Y-%m-%dT%H:%M:%S"))
+                except (KeyError, ValueError):
+                    t = time.time()
+                if t >= cut:
+                    out[e["id"]] = e["t"]
+    except OSError:
+        pass
+    return out
+
+
+def orders(raw=None):
+    """The broker's order history (Alpaca is the record), checked against the orders this app logged sending."""
+    mode = mode_now()
+    rows = [slim_order(o) for o in call("GET", "/v2/orders?status=all&limit=200&direction=desc") or []]
+    have = {o["id"] for o in rows}
+    sent = logged_submissions(mode)
+    missing, extra = [], []
+    for oid in [i for i in sent if i not in have][:10]:      # older than the first page: look each one up
+        try:
+            o = call("GET", "/v2/orders/%s" % urllib.parse.quote(oid))
+            extra.append(slim_order(o))
+        except BrokerError as e:
+            if e.status == 404:
+                missing.append({"id": oid, "sent": sent[oid]})
+    rows += extra
+    found = sum(1 for i in sent if i in have or any(o["id"] == i for o in extra))
+    return {"mode": mode, "orders": rows,
+            "reconcile": {"sentByApp": len(sent), "foundAtBroker": found, "missing": missing,
+                          "unchecked": max(0, len(sent) - found - len(missing)),
+                          "note": "Alpaca's records are authoritative. Pulse compares them with the orders it logged sending in the last 90 days."}}
+
+
+_sum_cache = {}
+
+
+def activities(types):
+    """Every account activity of these types, oldest first (up to 3,000)."""
+    out, token = [], None
+    for _ in range(30):
+        q = "/v2/account/activities?activity_types=%s&direction=asc&page_size=100" % types
+        page = call("GET", q + ("&page_token=" + urllib.parse.quote(token) if token else "")) or []
+        out += page
+        if len(page) < 100:
+            break
+        token = page[-1].get("id")
+    return out
+
+
+def summary(fresh=False):
+    """Positions with cost basis, plus realized gains (first in, first out) and dividends from the activity history."""
+    mode = mode_now()
+    hit = _sum_cache.get(mode)
+    if hit and not fresh and time.time() - hit[0] < 20:
+        return hit[1]
+    acct = call("GET", "/v2/account")
+    pos = call("GET", "/v2/positions") or []
+    fills = activities("FILL")
+    try:
+        divs = activities("DIV,DIVCGL,DIVCGS,DIVFT,DIVNRA,DIVROC,DIVTW,DIVTXEX")
+    except BrokerError:
+        divs = activities("DIV")
+    year = time.strftime("%Y")
+    lots, real, real_ytd, closed, unmatched = {}, {}, {}, [], set()
+    for a in fills:
+        sym, side, q, p = a.get("symbol"), a.get("side"), f(a.get("qty")) or 0, f(a.get("price")) or 0
+        t = a.get("transaction_time") or ""
+        if side == "buy":
+            lots.setdefault(sym, []).append([q, p])
+            continue
+        left, gain, basis = q, 0.0, 0.0
+        book = lots.setdefault(sym, [])
+        while left > 1e-9 and book:
+            take = min(left, book[0][0])
+            gain += (p - book[0][1]) * take
+            basis += book[0][1] * take
+            book[0][0] -= take
+            left -= take
+            if book[0][0] <= 1e-9:
+                book.pop(0)
+        if left > 1e-9:
+            unmatched.add(sym)                     # sold shares that were bought before the history starts
+        real[sym] = real.get(sym, 0) + gain
+        if t.startswith(year):
+            real_ytd[sym] = real_ytd.get(sym, 0) + gain
+        closed.append({"symbol": sym, "qty": q - left, "price": p, "cost": basis, "gain": round(gain, 2), "t": t})
+    div, div_ytd, income = {}, {}, []
+    for a in divs:
+        sym, amt = a.get("symbol"), f(a.get("net_amount")) or 0
+        d = a.get("date") or (a.get("transaction_time") or "")[:10]
+        div[sym] = div.get(sym, 0) + amt
+        if d.startswith(year):
+            div_ytd[sym] = div_ytd.get(sym, 0) + amt
+        income.append({"symbol": sym, "amount": amt, "date": d, "type": a.get("activity_type")})
+    equity = f(acct.get("equity")) or 0
+    rows = []
+    for p in pos:
+        sym, val = p.get("symbol"), f(p.get("market_value")) or 0
+        rows.append({"symbol": sym, "qty": f(p.get("qty")), "available": f(p.get("qty_available")),
+                     "avgPrice": f(p.get("avg_entry_price")), "cost": f(p.get("cost_basis")), "price": f(p.get("current_price")),
+                     "value": val, "weight": round(val / equity * 100, 2) if equity else None,
+                     "pl": f(p.get("unrealized_pl")), "plPct": (f(p.get("unrealized_plpc")) or 0) * 100,
+                     "dayPl": f(p.get("unrealized_intraday_pl")), "dayPct": (f(p.get("change_today")) or 0) * 100,
+                     "realized": round(real.get(sym, 0), 2), "dividends": round(div.get(sym, 0), 2)})
+    rows.sort(key=lambda r: -(r["value"] or 0))
+    cost = sum(r["cost"] or 0 for r in rows)
+    unreal = sum(r["pl"] or 0 for r in rows)
+    out = {"mode": mode, "asOf": int(time.time() * 1000), "positions": rows,
+           "totals": {"equity": equity, "lastEquity": f(acct.get("last_equity")), "cash": f(acct.get("cash")),
+                      "buyingPower": f(acct.get("buying_power")), "invested": sum(r["value"] or 0 for r in rows), "cost": cost,
+                      "unrealized": unreal, "unrealizedPct": unreal / cost * 100 if cost else None,
+                      "realized": round(sum(real.values()), 2), "realizedYtd": round(sum(real_ytd.values()), 2),
+                      "dividends": round(sum(div.values()), 2), "dividendsYtd": round(sum(div_ytd.values()), 2)},
+           "realizedBySymbol": {k: round(v, 2) for k, v in real.items()},
+           "closed": closed[-50:][::-1], "income": income[-50:][::-1],
+           "fills": len(fills), "partial": sorted(unmatched)}
+    _sum_cache[mode] = (time.time(), out)
+    return out
+
+
+PERIODS = {"1D": ("1D", "5Min"), "1M": ("1M", "1D"), "3M": ("3M", "1D"), "1Y": ("1A", "1D"), "ALL": ("all", "1D")}
+
+
+def performance(period):
+    per, tf = PERIODS.get(period, PERIODS["1M"])
+    h = call("GET", "/v2/account/portfolio/history?period=%s&timeframe=%s%s" % (per, tf, "&extended_hours=true" if per == "1D" else "")) or {}
+    pts = [(t * 1000, e) for t, e in zip(h.get("timestamp") or [], h.get("equity") or []) if e is not None]
+    while pts and not pts[0][1]:                    # days before the account was funded
+        pts.pop(0)
+    pl, plp = h.get("profit_loss") or [], h.get("profit_loss_pct") or []
+    return {"period": period if period in PERIODS else "1M", "points": pts, "base": f(h.get("base_value")),
+            "pl": f(pl[-1]) if pl else None, "plPct": (f(plp[-1]) or 0) * 100 if plp else None}
