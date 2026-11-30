@@ -1,6 +1,6 @@
-/* AlphaPulse tutorials: a help center, a Guide button on every section, and step-by-step spotlight tours.
+/* Pulse tutorials: a help center, a Guide button on every section, and step-by-step spotlight tours.
    Each section has a full walkthrough (every topic in order) and short topic tutorials. */
-window.AlphaGuide = function(AP){
+window.PulseGuide = function(AP){
 const {$, esc, store, SNAP} = AP;
 
 /* ------------------------------------------------------------------ content

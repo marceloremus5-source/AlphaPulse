@@ -34,7 +34,7 @@ class WS:
         path = (u.path or "/") + ("?" + u.query if u.query else "")
         extra = "".join("%s: %s\r\n" % kv for kv in (headers or {}).items())
         sock.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                      "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nUser-Agent: AlphaPulse\r\n%s\r\n"
+                      "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nUser-Agent: Pulse\r\n%s\r\n"
                       % (path, u.hostname, key, extra)).encode())
         head = b""
         while b"\r\n\r\n" not in head:

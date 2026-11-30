@@ -1,6 +1,6 @@
 /* Brokerage section: trade a real Alpaca account (practice or real money) from the Trade view.
    Every order is previewed by the server first; only a reviewed preview can be placed. */
-window.AlphaBroker = function(AP){
+window.PulseBroker = function(AP){
 const {S, $, esc, usd, money, pct, cls, sgn, SNAP, fLocalD} = AP;
 const box = $('#broker');
 if (SNAP || !box || window.PULSE_USER){   // not part of the shared copy or the public website
@@ -41,9 +41,9 @@ let st = null, pf = null, pv = null, msg = '', bad = false, pvTimer = 0, pollT =
 let rec = null, recOpen = false;            // recurring buys: the plans from the server, and whether the add form is open
 const recDraft = {sym: '', by: 'dollars', amount: '', qty: '', every: 'week', weekday: '0', monthday: '1', start: ''};
 const dayName = iso => iso ? fLocalD.format(new Date(iso + 'T12:00:00')) : '';
-const H = {'Content-Type': 'application/json', 'X-AlphaPulse': '1'};
+const H = {'Content-Type': 'application/json', 'X-Pulse': '1'};
 async function api(path, body){
-  const r = await fetch('/api/broker/' + path, body === undefined ? {headers: {'X-AlphaPulse': '1'}} : {method: 'POST', headers: H, body: JSON.stringify(body)});
+  const r = await fetch('/api/broker/' + path, body === undefined ? {headers: {'X-Pulse': '1'}} : {method: 'POST', headers: H, body: JSON.stringify(body)});
   const j = await r.json().catch(() => ({error: 'The app did not answer.'}));
   if (!r.ok || j.error) throw new Error(j.error || 'Request failed');
   return j;

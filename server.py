@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AlphaPulse local server.
+"""Pulse local server.
 
 Serves index.html and proxies live market data (quotes, charts, symbol search,
 news, analyst ratings, options, estimates, macro calendar) so the page shows
@@ -83,7 +83,7 @@ _nasdaq_gate = threading.BoundedSemaphore(3)
 _pool = ThreadPoolExecutor(max_workers=12)
 _news_pool = ThreadPoolExecutor(max_workers=10)     # feeds only, so they never wait behind other work
 _last_hit = [time.time()]                           # when a page last asked for data
-SEC_UA = "AlphaPulse personal research app admin@alphapulse.invalid"   # SEC asks automated clients to identify themselves
+SEC_UA = "Pulse personal research app admin@pulse.invalid"   # SEC asks automated clients to identify themselves
 
 
 _inflight = {}          # url -> Event while one thread fetches it; other threads wait for that same answer
@@ -1514,7 +1514,7 @@ def close_logger():
 
 # ----------------------------------------------------------------- alerts that work while the page is closed
 #
-# The server checks the watchlist's alerts itself, so they fire whenever AlphaPulse is running on this computer,
+# The server checks the watchlist's alerts itself, so they fire whenever Pulse is running on this computer,
 # with or without a browser open. Each alert goes to Mac Notification Center and, if set up, to a phone through
 # the free ntfy app; the page shows the same alerts as it receives them. Settings, what has fired and a log of
 # recent alerts are kept in alerts.json beside the watchlist.
@@ -2015,7 +2015,7 @@ class Handler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").lower()
         if host not in ("localhost:%d" % PORT, "127.0.0.1:%d" % PORT):
             return False
-        if self.headers.get("X-AlphaPulse") != "1":
+        if self.headers.get("X-Pulse") != "1" and self.headers.get("X-AlphaPulse") != "1":    # the second: pages opened before the rename
             return False
         if post and (self.headers.get("Origin") or "") not in ("http://localhost:%d" % PORT, "http://127.0.0.1:%d" % PORT):
             return False
@@ -2123,7 +2123,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/feed":
                 return self.json(feed_health())
             if u.path in ("/", "/index.html", "/share"):
-                name = os.path.join("share", "AlphaPulse.html") if u.path == "/share" else "index.html"
+                name = os.path.join("share", "Pulse.html") if u.path == "/share" else "index.html"
                 with open(os.path.join(ROOT, name), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
             if u.path.startswith("/snap/") and u.path.endswith(".json") and (SYM_RE.match(u.path[6:-5]) or u.path == "/snap/symbols.json"):

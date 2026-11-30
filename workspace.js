@@ -1,6 +1,6 @@
 /* Workspace: arrange the panels in each view (order and which are shown), save layouts by name,
    and drive the app from the keyboard. Layouts are kept in this browser (ap.layout, ap.layouts). */
-window.AlphaWorkspace = function(AP){
+window.PulseWorkspace = function(AP){
 const {S, $, esc, store, setH} = AP;
 const VIEWS = {stock: 'Stock', trade: 'Trade', portfolio: 'Portfolio', markets: 'Markets', research: 'Research'};
 const TITLE = id => { const el = $('#' + id), h = el && el.querySelector('h2'); return h ? h.textContent.trim() : id === 'sec-chart' ? 'Price chart' : id === 'sec-movers' ? 'Watchlist movers' : id; };

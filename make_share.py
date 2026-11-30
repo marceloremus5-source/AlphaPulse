@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build share/AlphaPulse.html: a self-contained copy of the page with a saved
+"""Build share/Pulse.html: a self-contained copy of the page with a saved
 snapshot of market data, for places that cannot reach the live data server.
 
     python3 make_share.py              # the five default tickers, everything in one page
@@ -97,7 +97,7 @@ if not SPLIT:                                  # one self-contained page
 
 blob = json.dumps(snap, separators=(",", ":")).replace("</", "<\\/")
 out = ('<title>Pulse</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
-       + style + "\n<script>window.ALPHAPULSE_SNAPSHOT=" + blob + ";</script>\n"
+       + style + "\n<script>window.PULSE_SNAPSHOT=" + blob + ";</script>\n"
        + body.strip() + "\n")
 os.makedirs(os.path.join(here, "share", "snap"), exist_ok=True)
 for s, data in per.items():
@@ -106,10 +106,10 @@ for s, data in per.items():
 if dir_rows:                                   # loaded by the page on the first search
     with open(os.path.join(here, "share", "snap", "symbols.json"), "w", encoding="utf-8") as f:
         json.dump(dir_rows, f, separators=(",", ":"))
-dest = os.path.join(here, "share", "AlphaPulse.html")
+dest = os.path.join(here, "share", "Pulse.html")
 with open(dest, "w", encoding="utf-8") as f:
     f.write(out)
-print("wrote share/AlphaPulse.html, %d KB%s: %s" % (
+print("wrote share/Pulse.html, %d KB%s: %s" % (
     len(out) // 1024, ", plus share/snap/<ticker>.json" if SPLIT else "", ", ".join(snap["quotes"])))
 print("search directory: %d US-listed stocks and ETFs in share/snap/symbols.json" % len(dir_rows) if dir_rows
       else "search directory: could not be fetched, search covers only the saved tickers")

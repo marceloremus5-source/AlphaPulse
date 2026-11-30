@@ -1,9 +1,9 @@
 /* Portfolio view (long-term holdings in the Alpaca account) and the Trade view's order history.
    Alpaca's records are the source of truth; this page only reads them. Order updates (fills, partial
    fills, cancels) arrive from the server's order stream and refresh everything that depends on them. */
-window.AlphaPortfolio = function(AP){
+window.PulsePortfolio = function(AP){
 const {S, $, esc, usd, pct, cls, sgn, SNAP, select, setH, toast, fDY, store} = AP;
-if (SNAP || window.PULSE_USER || !$('#sec-pf-sum') || !window.AlphaBroker) return null;
+if (SNAP || window.PULSE_USER || !$('#sec-pf-sum') || !window.PulseBroker) return null;
 
 const css = document.createElement('style');
 css.textContent = `
@@ -26,7 +26,7 @@ document.head.append(css);
 const wait = '<div class="none">Loading…</div>';
 let sum = null, perf = null, ords = null, period = store.get('ap.pfPeriod', '1M'), filt = 'all', seq = -1, evState = null, evT = 0, refreshT = 0;
 async function api(path){
-  const r = await fetch('/api/broker/' + path, {headers: {'X-AlphaPulse': '1'}});
+  const r = await fetch('/api/broker/' + path, {headers: {'X-Pulse': '1'}});
   const j = await r.json().catch(() => ({error: 'The app did not answer.'}));
   if (!r.ok || j.error) throw Object.assign(new Error(j.error || 'Request failed'), {status: r.status});
   return j;

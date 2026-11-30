@@ -1,5 +1,5 @@
-/* AlphaPulse paper trading: a simulator kept in this browser. Nothing is sent to a broker. */
-window.AlphaPaper = function(env){
+/* Pulse paper trading: a simulator kept in this browser. Nothing is sent to a broker. */
+window.PulsePaper = function(env){
 const {$, esc, store, S, SNAP, usd, money, pct, cls, fD, fT, fDY, both, setText, fetchChart, inflight} = env;
 const mkt = env.mkt || (() => 'open');
 const getJSON = env.getJSON || (() => Promise.reject(new Error('no data')));

@@ -235,7 +235,7 @@ class MarketFeed:
     def seed(self, c, feed, syms):
         """Fill in the last trade and quote for newly added symbols, so a quiet stock doesn't wait for its next trade."""
         req = urllib.request.Request(DATA_REST % (feed, urllib.parse.quote(",".join(syms))), headers={
-            "APCA-API-KEY-ID": c[0], "APCA-API-SECRET-KEY": c[1], "Accept": "application/json", "User-Agent": "AlphaPulse"})
+            "APCA-API-KEY-ID": c[0], "APCA-API-SECRET-KEY": c[1], "Accept": "application/json", "User-Agent": "Pulse"})
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 snap = json.loads(r.read())

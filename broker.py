@@ -119,7 +119,7 @@ def call(method, path, body=None, mode=None, timeout=12):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers={
         "APCA-API-KEY-ID": c[0], "APCA-API-SECRET-KEY": c[1],
-        "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "AlphaPulse"})
+        "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Pulse"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read()
