@@ -38,6 +38,7 @@ css.textContent = `
 document.head.append(css);
 
 let st = null, pf = null, pv = null, msg = '', bad = false, pvTimer = 0, pollT = 0, busy = false;
+let unsure = null, unsureT = 0;      // an order sent to Alpaca whose answer was lost, while Pulse checks whether it went through
 let rec = null, recOpen = false;            // recurring buys: the plans from the server, and whether the add form is open
 const recDraft = {sym: '', by: 'dollars', amount: '', qty: '', every: 'week', weekday: '0', monthday: '1', start: ''};
 const dayName = iso => iso ? fLocalD.format(new Date(iso + 'T12:00:00')) : '';
@@ -61,6 +62,8 @@ async function load(full){
   try{ st = await api('status'); }catch(e){ st = {error: e.message}; }
   if (st.configured && !st.error && full !== false){ try{ pf = await api('portfolio'); }catch(e){ pf = null; say(e.message, true); } }
   if (st.configured && !st.error){ try{ rec = await api('recurring'); }catch{ rec = null; } }
+  const u = (st.unconfirmed || [])[0];
+  if (u && !unsure){ unsure = u; checkUnsure(); }
   render();
   clearTimeout(pollT);
   if (!document.hidden && S.viewTab === 'trade' && st.configured) pollT = setTimeout(() => load(), pf && pf.open.length ? 3000 : 15000);
@@ -101,6 +104,7 @@ function render(){
     ${tile('Buying power', a.buyingPower != null ? usd(a.buyingPower) : '—', a.cash != null ? 'Cash ' + usd(a.cash) : '')}
     ${tile('Market', st.clock ? (st.clock.open ? 'Open' : 'Closed') : '—', st.clock ? (st.clock.open ? 'Closes ' + when(st.clock.nextClose) : 'Opens ' + when(st.clock.nextOpen)) : '')}
     ${tile('Day trades (5 days)', a.dayTrades != null ? String(a.dayTrades) : '—', a.pdt ? 'Flagged as a pattern day trader' : 'Limit is 3 under $25,000')}</div>`;
+  if (unsure) h += `<div class="bk-err" role="status"><b>Checking with Alpaca whether your ${esc(unsure.side || '')} ${esc(unsure.symbol || '')} order went through…</b> Alpaca did not answer when it was sent. Don't place it again; new orders are paused until Pulse knows. You can also look in your Alpaca dashboard.</div>`;
   if (a.blocked) h += '<div class="bk-err">Alpaca has blocked trading on this account. Check your Alpaca dashboard.</div>';
   // recurring buys that are due: Pulse fills in the order, you review and place it
   for (const p of (rec?.plans || []).filter(x => x.due)){
@@ -128,7 +132,7 @@ function render(){
     ${canProtect ? `<label class="chk" title="When the buy fills, Alpaca places a sell order at your take-profit price and a stop order at your stop-loss price; when one fills, the other is canceled"><input type="checkbox" id="bkProt" ${T.protect ? 'checked' : ''}> Add take-profit / stop-loss</label>` : ''}
     ${exits ? `<label>Take profit at ($)<input id="bkTp" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(T.tp)}" placeholder="${T.type === 'oco' ? 'required' : 'optional'}"></label>
       <label>Stop loss at ($)<input id="bkSl" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(T.sl)}" placeholder="${T.type === 'oco' ? 'required' : 'optional'}"></label>` : ''}
-    <button class="btn ${buy ? 'buy' : 'sell'}" type="submit" ${busy || a.blocked ? 'disabled' : ''}>Review order</button></form>
+    <button class="btn ${buy ? 'buy' : 'sell'}" type="submit" ${busy || a.blocked || unsure ? 'disabled' : ''}>Review order</button></form>
     ${exits && base ? `<div class="note" style="margin:0 0 6px">${T.type === 'limit' && +T.limit > 0 ? 'Your limit price' : esc(T.sym) + ' is at'} ${usd(base)}: a stop-loss 5% below would be ${usd(base * 0.95)} and a take-profit 10% above ${usd(base * 1.1)}. <button type="button" class="btn ghost" data-bk="fillexits" style="height:28px;margin-left:4px">Use these</button></div>` : ''}
     ${dollars ? '<div class="note" style="margin:0 0 6px">A dollar amount buys whole and part shares at the market price, during regular trading hours. Not every stock can be bought in parts; the review checks with Alpaca.</div>' : ''}
     <div class="note" style="margin:0">Largest order allowed: ${usd(lm.maxOrderValue || 0)}.${live() ? ` Real-money orders today: ${st.ordersToday} of ${lm.maxOrdersPerDay}.` : ''} Change these limits in the keys file. Short selling is turned off.</div>`;
@@ -244,11 +248,24 @@ async function place(){
   const p = pv; busy = true; render();
   try{
     const o = await api('order', {preview: p.id});
+    if (o.pending){ pv = null; unsure = o; say(''); busy = false; render(); return checkUnsure(); }
     say(`${p.mode === 'live' ? 'Real order' : 'Practice order'} sent: ${o.side} ${orderQty(o)} ${o.symbol}${p.orderClass === 'bracket' ? ' with a take-profit and stop-loss' : p.orderClass === 'oto' ? (p.tp ? ' with a take-profit' : ' with a stop-loss') : p.orderClass === 'oco' ? ' (take-profit or stop-loss)' : ''}, status ${statusWord(o.status)}.`);
     if (p.plan) say(msg + ` Recorded as your recurring buy for ${dayName(p.plan.date)}.`);
     pv = null; ticket.qty = ''; ticket.amount = ''; ticket.tp = ''; ticket.sl = ''; ticket.plan = null;
   }catch(e){ say(e.message, true); pv = null; }
   busy = false; load();
+}
+
+// After a lost answer, ask the server every few seconds until Alpaca says whether it has the order.
+async function checkUnsure(){
+  clearTimeout(unsureT); if (!unsure) return;
+  let r = null;
+  try{ r = await api('order-check', {preview: unsure.preview}); }catch{}
+  if (!r || r.pending){ unsureT = setTimeout(checkUnsure, 4000); return; }
+  const u = unsure; unsure = null;
+  if (r.placed && r.order) say(`Confirmed with Alpaca: your order went through (${r.order.side} ${orderQty(r.order)} ${r.order.symbol}, status ${statusWord(r.order.status)}).`);
+  else if (r.known) say(`Confirmed with Alpaca: the ${u.side || ''} ${u.symbol || ''} order was not placed. Nothing was bought or sold. Review it again to send it.`, true);
+  load();
 }
 
 box.addEventListener('submit', async e => {

@@ -411,7 +411,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
       <div class="srow"><div class="lbl"><b>Style</b></div>
         <select id="setMode"><option value="line">Line</option><option value="candle">Candles</option></select></div>
       <div class="srow"><div class="lbl"><b>Lines on the price</b></div>
-        <div class="sopts"><label><input type="checkbox" data-sov="m50">50-day average</label><label><input type="checkbox" data-sov="m200">200-day average</label><label><input type="checkbox" data-sov="vw">VWAP</label><label><input type="checkbox" data-sov="ema">EMA 20</label><label><input type="checkbox" data-sov="bb">Bollinger Bands</label><label><input type="checkbox" data-stog="vp">Volume profile</label></div></div>
+        <div class="sopts"><label><input type="checkbox" data-sov="m50">50-day average</label><label><input type="checkbox" data-sov="m200">200-day average</label><label><input type="checkbox" data-sov="vw">VWAP</label><label><input type="checkbox" data-sov="ema">EMA 20</label><label><input type="checkbox" data-sov="bb">Bollinger Bands</label><label><input type="checkbox" data-stog="vp">Volume profile (estimated)</label></div></div>
       <div class="srow"><div class="lbl"><b>Panels under the price</b></div>
         <div class="sopts"><label><input type="checkbox" data-stog="vol">Volume</label><label><input type="checkbox" data-stog="rsiP">RSI</label><label><input type="checkbox" data-stog="macdP">MACD</label></div></div>
     </section>
@@ -492,7 +492,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
       <label class="ivpick" id="ivWrap">Interval <select id="ivSel" aria-label="Chart interval: how much time each candle or point covers"></select></label>
       <span class="rc num" id="rc"></span>
       <div class="right">
-        <div class="tabs" id="togs"><button data-ov="m50"><i style="background:#fbbf24"></i>50-day avg</button><button data-ov="m200"><i style="background:#a78bfa"></i>200-day avg</button><button data-ov="vw"><i style="background:#38bdf8"></i>VWAP</button><button data-ov="ema"><i style="background:#f472b6"></i>EMA 20</button><button data-ov="bb"><i style="background:#94a3b8"></i>Bollinger</button><button data-tog="ext" title="Show pre-market (4:00 to 9:30 AM ET) and after-hours (4:00 to 8:00 PM ET) trading">Extended hours</button><button data-tog="vol">Volume</button><button data-tog="vp" title="How many shares traded at each price over the bars on screen">Volume profile</button><button data-tog="rsiP">RSI</button><button data-tog="macdP">MACD</button><button data-tog="cmp">Compare</button></div>
+        <div class="tabs" id="togs"><button data-ov="m50"><i style="background:#fbbf24"></i>50-day avg</button><button data-ov="m200"><i style="background:#a78bfa"></i>200-day avg</button><button data-ov="vw"><i style="background:#38bdf8"></i>VWAP</button><button data-ov="ema"><i style="background:#f472b6"></i>EMA 20</button><button data-ov="bb"><i style="background:#94a3b8"></i>Bollinger</button><button data-tog="ext" title="Show pre-market (4:00 to 9:30 AM ET) and after-hours (4:00 to 8:00 PM ET) trading">Extended hours</button><button data-tog="vol">Volume</button><button data-tog="vp" title="An estimate of where shares traded, made by spreading each bar's volume evenly over its high-to-low range. It is not a count of actual trades at each price.">Volume profile (est.)</button><button data-tog="rsiP">RSI</button><button data-tog="macdP">MACD</button><button data-tog="cmp">Compare</button></div>
         <div class="tabs" id="draws" role="group" aria-label="Drawing tools"><button data-tool="trend" title="Trendline: press on the chart and drag to the second point, or click two points">Trendline</button><button data-tool="fib" title="Fibonacci retracement: drag from a swing low to a swing high, or from a high to a low">Fibonacci</button><button data-tool="hline" title="Price line: click the chart to add a line at that price (it alerts you when the price crosses it); click a line to remove it">Price line</button><button data-tool="erase" title="Eraser: click a drawing or price line to remove it">Eraser</button><button data-draw="clear" id="drawClear" hidden title="Remove every drawing and price line on this stock">Clear</button></div>
         <div class="tabs" id="zooms"><button data-zoom="in" title="Zoom in (or pinch / Ctrl+scroll on the chart)" aria-label="Zoom in">＋</button><button data-zoom="out" title="Zoom out" aria-label="Zoom out">－</button><button data-zoom="reset" id="zoomReset" hidden>Reset zoom</button></div>
         <div class="tabs" id="modes"><button data-mode="line">Line</button><button data-mode="candle">Candles</button></div>
@@ -500,6 +500,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     </div>
     <div id="chart" tabindex="0" aria-label="Price chart"><canvas id="cv"></canvas><canvas id="cv2" aria-hidden="true"></canvas><div id="tip" class="num"></div><div id="cmsg">Loading chart…</div></div>
     <div class="legend num" id="legend" hidden></div>
+    <div class="num" id="chartSrc" style="font-size:11.5px;color:var(--muted);margin-top:4px"></div>
     <div class="stats" id="stats"></div>
   </section>
 
@@ -730,21 +731,37 @@ function mdy(s){ const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(s||''); return m ? n
 function daysUntil(d){ const [y, m, dd] = etISO.format(new Date()).split('-').map(Number); return Math.round((d - new Date(y, m - 1, dd, 12))/86400000); }
 const isoDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 const ymd = s => new Date(+s.slice(0,4), +s.slice(4,6) - 1, +s.slice(6,8), 12);
-// NYSE full-day holidays, and early closes at 1:00 PM ET (extended trading then ends at 5:00 PM), 2026 to 2028.
-const HOLIDAYS = {'2026-01-01': "New Year's Day", '2026-01-19': 'Martin Luther King Jr. Day', '2026-02-16': "Washington's Birthday", '2026-04-03': 'Good Friday',
-  '2026-05-25': 'Memorial Day', '2026-06-19': 'Juneteenth', '2026-07-03': 'Independence Day', '2026-09-07': 'Labor Day', '2026-11-26': 'Thanksgiving', '2026-12-25': 'Christmas',
-  '2027-01-01': "New Year's Day", '2027-01-18': 'Martin Luther King Jr. Day', '2027-02-15': "Washington's Birthday", '2027-03-26': 'Good Friday', '2027-05-31': 'Memorial Day',
-  '2027-06-18': 'Juneteenth', '2027-07-05': 'Independence Day', '2027-09-06': 'Labor Day', '2027-11-25': 'Thanksgiving', '2027-12-24': 'Christmas',
-  '2028-01-17': 'Martin Luther King Jr. Day', '2028-02-21': "Washington's Birthday", '2028-04-14': 'Good Friday', '2028-05-29': 'Memorial Day', '2028-06-19': 'Juneteenth',
-  '2028-07-04': 'Independence Day', '2028-09-04': 'Labor Day', '2028-11-23': 'Thanksgiving', '2028-12-25': 'Christmas'};
-const EARLY = new Set(['2026-11-27', '2026-12-24', '2027-11-26', '2028-07-03', '2028-11-24']);
+// NYSE full-day holidays, and early closes at 1:00 PM ET (extended trading then ends at 5:00 PM), worked out from the
+// exchange's standing rules for any year (the same rules as server.py), so the calendar never runs out.
+const NYSE_CAL = {};
+function nyseYear(y){
+  if (NYSE_CAL[y]) return NYSE_CAL[y];
+  const D = (m, d) => new Date(Date.UTC(y, m - 1, d)), iso = d => d.toISOString().slice(0, 10), add = (d, n) => new Date(d.getTime() + n * 864e5);
+  const nth = (m, wd, n) => { if (n > 0){ const f = D(m, 1); return add(f, (wd - f.getUTCDay() + 7) % 7 + 7 * (n - 1)); }
+    const l = add(D(m + 1, 1), -1); return add(l, -((l.getUTCDay() - wd + 7) % 7)); };
+  const obs = d => d.getUTCDay() === 6 ? add(d, -1) : d.getUTCDay() === 0 ? add(d, 1) : d;
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, dd = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25),
+    h = (19 * a + b - dd - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 19 * l) / 433),
+    em = Math.floor((h + l - 7 * m + 90) / 25), easter = D(em, (h + l - 7 * m + 33 * em + 19) % 32);
+  const H = {}, put = (d, n) => { if (d.getUTCFullYear() === y) H[iso(d)] = n; };
+  if (D(1, 1).getUTCDay() !== 6) put(obs(D(1, 1)), "New Year's Day");   // a Saturday New Year's is not made up on the Friday
+  put(nth(1, 1, 3), 'Martin Luther King Jr. Day'); put(nth(2, 1, 3), "Washington's Birthday"); put(add(easter, -2), 'Good Friday');
+  put(nth(5, 1, -1), 'Memorial Day'); if (y >= 2022) put(obs(D(6, 19)), 'Juneteenth'); put(obs(D(7, 4)), 'Independence Day');
+  put(nth(9, 1, 1), 'Labor Day'); const tg = nth(11, 4, 4); put(tg, 'Thanksgiving'); put(obs(D(12, 25)), 'Christmas');
+  const E = new Set([iso(add(tg, 1))]);
+  for (const d of [D(7, 3), D(12, 24)]) if (d.getUTCDay() >= 1 && d.getUTCDay() <= 4 && !H[iso(d)]) E.add(iso(d));
+  return NYSE_CAL[y] = {H, E};
+}
+const holidayName = iso => nyseYear(+iso.slice(0, 4)).H[iso];
+const isEarly = iso => nyseYear(+iso.slice(0, 4)).E.has(iso);
 const etISO = new Intl.DateTimeFormat('en-CA', {timeZone: NY, year: 'numeric', month: '2-digit', day: '2-digit'});
 // One New York trading day: whether it trades, and its regular session in minutes after midnight ET.
 function session(iso){
   const [y, m, d] = iso.split('-').map(Number), wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   if (wd === 0 || wd === 6) return {open: false, why: 'weekend'};
-  if (HOLIDAYS[iso]) return {open: false, why: HOLIDAYS[iso]};
-  return {open: true, start: 570, end: EARLY.has(iso) ? 780 : 960, extEnd: EARLY.has(iso) ? 1020 : 1200, early: EARLY.has(iso)};
+  const hol = holidayName(iso), early = isEarly(iso);
+  if (hol) return {open: false, why: hol};
+  return {open: true, start: 570, end: early ? 780 : 960, extEnd: early ? 1020 : 1200, early};
 }
 // The feed keeps saying "post-market" overnight, on weekends and holidays; only trust it during those hours.
 function mkt(q){
@@ -1606,7 +1623,19 @@ function zoomAt(f, k){                     // f: where in the visible window to 
   S.view = span >= 0.999 ? null : {a, b: a + span}; S.hover = null; renderTabs(); draw();
 }
 let raf = 0, raf2 = 0, geom = null;
-function scheduleDraw(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
+function scheduleDraw(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); srcNote(); }); }
+// Under the chart: where the bars, the last price and the bid/ask each come from, and how recent each is, since
+// they come from different feeds and can be a few seconds apart.
+function srcNote(){
+  const el = $('#chartSrc'); if (!el) return;
+  const hit = S.chart.get(S.sym + '|' + S.range), q = S.q[S.sym];
+  if (!hit || !q || SNAP){ el.textContent = ''; return; }
+  const tm = t => new Date(t).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'}), s = q.src || {};
+  el.textContent = `Chart bars: CNBC, loaded ${tm(hit.t)}` +
+    (s.t ? ` · Last price: ${s.name || 'CNBC'}${s.how === 'streamed' ? ' (streamed)' : ''}, trade at ${tm(s.t)}` : '') +
+    (q.bid && q.quoteSrc && q.quoteT ? ` · Bid/ask: ${q.quoteSrc} at ${tm(q.quoteT)}` : '') +
+    ((S.range === '1D' || S.range === '1W') ? ' · The newest bar follows the live price; its volume catches up at the next bar refresh.' : '');
+}
 // Hover only repaints the top layer (crosshair, dot, tooltip), never the chart underneath.
 function scheduleHover(){ if (!raf2 && !raf) raf2 = requestAnimationFrame(() => { raf2 = 0; drawHover(); }); }
 function eventIndex(prep, all, range){    // which bar each earnings / dividend date falls on
@@ -1798,13 +1827,15 @@ function draw(){
   ctx.save(); ctx.beginPath(); ctx.rect(L, T - 2, w - L - R, ph + 4); ctx.clip();        // keep lines inside the plot
   let evs = null, vp = null;
   if (S.vp && !cmpOn){
-    // Volume profile: each bar's volume spread evenly over its low-to-high range, in price bands; the busiest band
-    // (point of control) in gold and the bands holding 70% of the volume around it (value area) in blue.
+    // Volume profile, ESTIMATED from bars: each bar's volume spread evenly over its low-to-high range, in price bands; the
+    // busiest band in gold and the bands holding 70% of it in blue. Bars don't say where inside their range shares
+    // actually traded, so this is an approximation, labeled as one; a true profile needs trade-by-trade data.
+    // Line mode uses the same highs and lows as candles, so switching chart style doesn't change the profile.
     const NB = Math.max(16, Math.min(60, Math.round(ph / 8))), bin = (max - min) / NB, acc = new Float64Array(NB);
     let tot = 0;
     const band = v => Math.min(NB - 1, Math.max(0, Math.floor((v - min) / bin)));
     for (const b of bars){ const v = b.v || 0; if (!v) continue; tot += v;
-      const hi = prep.ohlc ? b.h : b.c, lo = prep.ohlc ? b.l : b.c;
+      const hi = b.h ?? b.c, lo = b.l ?? b.c;
       if (!(hi > lo)){ acc[band(b.c)] += v; continue; }
       for (let k = band(lo); k <= band(hi); k++){ const a = Math.max(lo, min + k * bin), z = Math.min(hi, min + (k + 1) * bin); if (z > a) acc[k] += v * (z - a) / (hi - lo); } }
     if (tot > 0){
@@ -1819,7 +1850,7 @@ function draw(){
       vp = {poc: min + (poc + .5) * bin, vah: min + (hi + 1) * bin, val: min + lo * bin, bin};
       const py = Math.round(Y(vp.poc)) + .5;
       ctx.save(); ctx.setLineDash([2, 3]); ctx.strokeStyle = 'rgba(251,191,36,.65)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(w - R, py); ctx.stroke(); ctx.restore();
-      ctx.fillStyle = '#fbbf24'; ctx.font = '10.5px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('most traded ' + usd(vp.poc), L + 4, py - 2);
+      ctx.fillStyle = '#fbbf24'; ctx.font = '10.5px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('est. busiest ~' + usd(vp.poc), L + 4, py - 2);
     }
   }
   if (cmpOn){
@@ -1905,7 +1936,7 @@ function drawHover(){
       (g.lines.length < 2 ? '<span class="muted">Loading comparison lines…</span>' : `<span class="muted">% change since ${esc(g.lab(bars[0].t))}</span>`));
   } else if (g.vp){
     legend.hidden = false;
-    setH(legend, `<span><i style="background:#fbbf24"></i>Most traded about ${usd(g.vp.poc)}</span><span><i style="background:#38bdf8"></i>70% of the volume between ${usd(g.vp.val)} and ${usd(g.vp.vah)}</span><span class="muted">Volume profile of the ${g.n} bars on screen</span>`);
+    setH(legend, `<span><i style="background:#fbbf24"></i>Estimated busiest price about ${usd(g.vp.poc)}</span><span><i style="background:#38bdf8"></i>About 70% of the volume between ${usd(g.vp.val)} and ${usd(g.vp.vah)}</span><span class="muted">Estimated from the ${g.n} bars on screen (each bar's volume spread over its range), not actual trades at each price</span>`);
   } else legend.hidden = true;
   if (g.price && S.ptr && S.tool === 'erase'){                     // the eraser shows in red what a click would remove
     const h = drawingAt(S.ptr.x, S.ptr.y);
@@ -2326,7 +2357,7 @@ let hmIdx = null, hmIdxT = 0;
 const setHTML = setH;
 function etNow(){ return new Date(new Date().toLocaleString('en-US', {timeZone: NY})); }
 function marketClock(){
-  // Regular US hours are 9:30 AM to 4:00 PM Eastern on trading days, 1:00 PM on early-close days (see HOLIDAYS).
+  // Regular US hours are 9:30 AM to 4:00 PM Eastern on trading days, 1:00 PM on early-close days (see nyseYear).
   const e = etNow(), mins = e.getHours() * 60 + e.getMinutes(), today = etISO.format(new Date()), day = session(today);
   const span = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return (h ? h + ' h ' : '') + r + ' min'; };
   if (day.open && mins >= day.start && mins < day.end)

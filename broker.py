@@ -5,6 +5,7 @@ but Alpaca. Every order goes through a preview first: the page asks for a previe
 it, and only then can that exact preview be placed, once, within 60 seconds. Limits from the keys
 file (largest order, orders per day) are checked here on the server, not only in the page.
 """
+import http.client
 import json
 import os
 import re
@@ -46,6 +47,8 @@ TEMPLATE = {
 
 _lock = threading.Lock()
 _previews = {}          # preview id -> {"t", "order", "mode", "summary"}
+_unresolved = {}        # preview id -> an order sent to Alpaca whose answer was lost: placed or not is still unknown
+_restored = False
 
 
 def ensure_template():
@@ -134,6 +137,8 @@ def call(method, path, body=None, mode=None, timeout=12):
         raise BrokerError(msg, e.code)
     except urllib.error.URLError as e:
         raise BrokerError("Could not reach Alpaca: %s" % e.reason, 502)
+    except (OSError, http.client.HTTPException) as e:      # a timeout or dropped connection while waiting for the answer
+        raise BrokerError("Alpaca did not answer in time (%s)." % (type(e).__name__), 504)
 
 
 def f(v):
@@ -160,7 +165,7 @@ def status():
     k, mode = keys(), mode_now()
     out = {"configured": bool(creds(mode)), "mode": mode, "fileOk": os.path.exists(KEYS_PATH) and bool(keys()), "practiceKeys": bool(creds("practice")),
            "liveKeys": bool(creds("live")), "allowLive": k.get("allow_live") is True, "limits": limits(),
-           "keysFile": KEYS_PATH, "ordersToday": orders_today()}
+           "keysFile": KEYS_PATH, "ordersToday": orders_today(), "unconfirmed": unconfirmed(mode)}
     if not out["configured"]:
         return out
     try:
@@ -203,6 +208,46 @@ def orders_today():
 
 MAX_PRICE_AGE = 15     # seconds: while the market is open, older price data can't be used for a market order
 OLD_TRADE = 300        # seconds: warn when the stock hasn't traded for this long
+MAX_QUOTE_AGE = 15     # seconds: an older bid and ask is left out of a market order's estimate
+MAX_MOVE = 0.02        # a market order is stopped at Place if the price moved more than this since the review
+UNSURE = (502, 503, 504)   # Alpaca may or may not have received an order sent when one of these came back
+
+
+def read_price(q):
+    """The price data an order is checked against. last_price(symbol) gives None, a tuple (price, bid, ask),
+    or a dict with price, bid, ask, src, age (seconds since the source answered), tradeAge (seconds since the
+    last trade), quoteAge (seconds since the bid and ask were set) and realTime (False for delayed data)."""
+    if isinstance(q, dict):
+        return {"price": q.get("price"), "bid": q.get("bid"), "ask": q.get("ask"), "src": q.get("src"), "age": q.get("age"),
+                "tradeAge": q.get("tradeAge"), "quoteAge": q.get("quoteAge"), "realTime": q.get("realTime")}
+    price, bid, ask = (tuple(q or ()) + (None, None, None))[:3]
+    return {"price": price, "bid": bid, "ask": ask, "src": None, "age": None, "tradeAge": None, "quoteAge": None, "realTime": None}
+
+
+def check_fresh(d, sym, typ, market_open, again=False):
+    """While the market is open, refuse a market order on delayed or old price data (warn on other orders), and
+    leave out a bid and ask that are too old. Changes d in place and returns the warnings."""
+    warn, src = [], d["src"] or "the price source"
+    if not market_open:
+        return warn
+    when = "When Pulse checked the price again before sending, the" if again else "The"
+    if d["realTime"] is False:
+        if typ == "market":
+            raise BrokerError("%s price for %s from %s is delayed, not real time, so this market order was not %s. "
+                              "Use a limit order, or try again when real-time prices are back." % (when, sym, src, "sent" if again else "prepared"), 409)
+        warn.append("The price for %s from %s is delayed, not real time; the estimate below may be out of date." % (sym, src))
+    if d["age"] is not None and d["age"] > MAX_PRICE_AGE:
+        if typ == "market":
+            raise BrokerError("%s latest price for %s is %d seconds old because %s is not answering, so this market order "
+                              "was not %s. Try again in a moment, or use a limit order." % (when, sym, d["age"], src, "sent" if again else "prepared"), 409)
+        warn.append("The latest price for %s is %d seconds old because %s is not answering; the estimate below may be out of date."
+                    % (sym, d["age"], src))
+    if d["bid"] and d["quoteAge"] is not None and d["quoteAge"] > MAX_QUOTE_AGE:
+        warn.append("The bid and ask for %s are %d seconds old, so the estimate uses the last trade instead." % (sym, d["quoteAge"]))
+        d["bid"] = d["ask"] = None
+    if typ == "market" and d["tradeAge"] is not None and d["tradeAge"] > OLD_TRADE:
+        warn.append("%s last traded %d minutes ago, so the price may have moved since." % (sym, d["tradeAge"] // 60))
+    return warn
 
 
 def px(v):
@@ -236,6 +281,11 @@ def preview(raw, last_price, tag=None):
     mode = mode_now()
     if not creds(mode):
         raise BrokerError("Set up your Alpaca keys first.", 409)
+    waiting = settle_all(mode)
+    if waiting:
+        raise BrokerError("Pulse is still checking with Alpaca whether your earlier %s %s order went through. "
+                          "Wait for that answer before preparing another order, so nothing is bought or sold twice."
+                          % (waiting[0]["side"], waiting[0]["symbol"]), 409)
     sym = str(raw.get("symbol") or "").upper().strip()
     side, typ, tif = raw.get("side"), raw.get("type", "market"), raw.get("tif", "day")
     if not SYM_RE.match(sym):
@@ -299,25 +349,13 @@ def preview(raw, last_price, tag=None):
             raise BrokerError("Orders with a take-profit or stop-loss can't trade before the open or after the close. Turn off extended hours.")
         order_class = "bracket" if tp and sl else "oto"
 
-    q = last_price(sym)
-    if isinstance(q, dict):
-        price, bid, ask = q.get("price"), q.get("bid"), q.get("ask")
-        age, src, trade_age = q.get("age"), q.get("src"), q.get("tradeAge")
-    else:
-        price, bid, ask = (tuple(q or ()) + (None, None, None))[:3]
-        age = src = trade_age = None
-    if not price:
+    d = read_price(last_price(sym))
+    if not d["price"]:
         raise BrokerError("No current price is available for %s, so the order was not prepared." % sym)
     clock = call("GET", "/v2/clock", mode=mode)
-    market_open, pre_warn = bool(clock.get("is_open")), []
-    if market_open and age is not None and age > MAX_PRICE_AGE:
-        if typ == "market":
-            raise BrokerError("The latest price for %s is %d seconds old because %s is not answering, so this market order "
-                              "was not prepared. Try again in a moment, or use a limit order." % (sym, age, src or "the price source"), 409)
-        pre_warn.append("The latest price for %s is %d seconds old because %s is not answering; the estimate below may be out of date."
-                        % (sym, age, src or "the price source"))
-    if market_open and typ == "market" and trade_age is not None and trade_age > OLD_TRADE:
-        pre_warn.append("%s last traded %d minutes ago, so the price may have moved since." % (sym, trade_age // 60))
+    market_open = bool(clock.get("is_open"))
+    pre_warn = check_fresh(d, sym, typ, market_open)
+    price, bid, ask, age, src, trade_age = d["price"], d["bid"], d["ask"], d["age"], d["src"], d["tradeAge"]
     now_buy, now_sell = (ask or price), (bid or price)
     ref = {"market": now_buy if side == "buy" else now_sell, "limit": lim, "stop": stp, "stop_limit": lim, "oco": now_sell}[typ]
     # Alpaca checks the exits against the entry: for a limit buy its limit price, for a market buy the current price.
@@ -422,7 +460,7 @@ def preview(raw, last_price, tag=None):
                "atTarget": round((tp - basis) * shares, 2) if tp and basis else None,
                "atStop": round((sl - basis) * shares, 2) if sl and basis else None,
                "tif": tif, "ext": ext, "price": price, "bid": bid, "ask": ask, "estimate": value,
-               "priceSource": src, "priceAge": age, "tradeAge": trade_age,
+               "priceSource": src, "priceAge": age, "tradeAge": trade_age, "quoteAge": d["quoteAge"], "realTime": d["realTime"],
                "buyingPower": bp, "warnings": warnings, "expiresIn": 60,
                # What the order changes, if it fills in full at the estimate. A sale's proceeds may take
                # a day to settle in a cash account, so they are not added to buying power here.
@@ -435,13 +473,17 @@ def preview(raw, last_price, tag=None):
     with _lock:
         for k in [k for k, v in _previews.items() if time.time() - v["t"] > 120]:
             _previews.pop(k, None)
-        _previews[pid] = {"t": time.time(), "order": order, "mode": mode, "summary": summary, "tag": tag}
+        _previews[pid] = {"t": time.time(), "order": order, "mode": mode, "summary": summary, "tag": tag,
+                          "sym": sym, "side": side, "typ": typ, "ref": ref, "open": market_open}
     log("preview", mode=mode, preview=pid, order=order, estimate=value)
     return summary
 
 
-def place(raw, on_placed=None):
-    """Send a reviewed preview to Alpaca, once. on_placed(tag, order) runs after Alpaca accepts it, for a tagged preview."""
+def place(raw, on_placed=None, last_price=None):
+    """Send a reviewed preview to Alpaca, once. on_placed(tag, order) runs after Alpaca accepts it, for a tagged preview.
+    A market order is checked again first against last_price(symbol): fresh, real-time, and not moved far since the review.
+    If the answer from Alpaca is lost (timeout, dropped connection, server error), the order is looked up by its
+    client order id; until that settles the reply is {"pending": True, ...} and no other order can be prepared."""
     pid = str(raw.get("preview") or "")
     with _lock:
         p = _previews.pop(pid, None)                    # a preview can be placed once
@@ -451,19 +493,139 @@ def place(raw, on_placed=None):
         raise BrokerError("The preview is more than 60 seconds old, so prices may have moved. Prepare the order again.", 409)
     if p["mode"] != mode_now():
         raise BrokerError("The account mode changed after this preview. Prepare the order again.", 409)
+    if last_price and p.get("typ") == "market" and p.get("open"):
+        recheck(p, last_price)
     order = dict(p["order"], client_order_id="ap-" + pid)  # Alpaca refuses a repeated id, so a double send cannot double-buy
     try:
         o = call("POST", "/v2/orders", order, mode=p["mode"])
     except BrokerError as e:
-        log("rejected", mode=p["mode"], preview=pid, order=order, error=str(e))
-        raise
-    log("submitted", mode=p["mode"], preview=pid, order=order, id=o.get("id"), status=o.get("status"), **({"plan": p["tag"]} if p.get("tag") else {}))
-    if on_placed and p.get("tag"):
+        if e.status not in UNSURE:
+            log("rejected", mode=p["mode"], preview=pid, order=order, error=str(e))
+            raise
+        log("unknown", mode=p["mode"], preview=pid, order=order, error=str(e), **({"plan": p["tag"]} if p.get("tag") else {}))
+        with _lock:
+            _unresolved[pid] = {"t": time.time(), "mode": p["mode"], "order": order, "tag": p.get("tag"), "on_placed": on_placed}
+        for wait in (1.0, 2.0):
+            time.sleep(wait)
+            r = settle(pid)
+            if r is not None:
+                if r["placed"]:
+                    return r["order"]
+                raise BrokerError("Alpaca did not answer in time, and when Pulse checked, the order was not there, so it "
+                                  "was not placed. Nothing was bought or sold. Review it again to send it.", 502)
+        return pending_reply(pid)
+    return accepted(pid, p["mode"], order, o, p.get("tag"), on_placed)
+
+
+def accepted(pid, mode, order, o, tag, on_placed):
+    log("submitted", mode=mode, preview=pid, order=order, id=o.get("id"), status=o.get("status"), **({"plan": tag} if tag else {}))
+    if on_placed and tag:
         try:
-            on_placed(p["tag"], o)
+            on_placed(tag, o)
         except Exception:
             pass                    # the order is placed either way; the plan just won't show it as done
     return slim_order(o)
+
+
+def recheck(p, last_price):
+    """Check a market order's price data again right before it is sent."""
+    d = read_price(last_price(p["sym"]))
+    if not d["price"]:
+        raise BrokerError("When Pulse checked the price again before sending, none was available for %s, so the order "
+                          "was not sent. Review it again in a moment." % p["sym"], 409)
+    check_fresh(d, p["sym"], "market", True, again=True)
+    now = (d["ask"] or d["price"]) if p["side"] == "buy" else (d["bid"] or d["price"])
+    ref = p.get("ref")
+    if ref and now and abs(now / ref - 1) > MAX_MOVE:
+        raise BrokerError("%s moved %.1f%% since you reviewed this order (%s then, %s now), so it was not sent. "
+                          "Review it again at the new price." % (p["sym"], (now / ref - 1) * 100, usd(ref), usd(now)), 409)
+
+
+def lookup(cid, mode):
+    """The order Alpaca has under this client order id, or None if it has none."""
+    try:
+        return call("GET", "/v2/orders:by_client_order_id?client_order_id=" + urllib.parse.quote(cid), mode=mode, timeout=8)
+    except BrokerError as e:
+        if e.status == 404:
+            return None
+        raise
+
+
+def restore():
+    """After a restart, pick up orders from the last day whose outcome was never settled."""
+    global _restored
+    if _restored:
+        return
+    _restored = True
+    try:
+        rows = [json.loads(l) for l in open(LOG_PATH, encoding="utf-8") if '"unknown"' in l or '"submitted"' in l or '"not_placed"' in l]
+    except (OSError, ValueError):
+        return
+    open_ = {}
+    for r in rows:
+        pid = r.get("preview")
+        if r.get("event") == "unknown":
+            open_[pid] = r
+        else:
+            open_.pop(pid, None)
+    cutoff = time.time() - 86400
+    for pid, r in open_.items():
+        try:
+            t = time.mktime(time.strptime(r["t"][:19], "%Y-%m-%dT%H:%M:%S"))
+        except (KeyError, ValueError):
+            continue
+        if t > cutoff and pid and pid not in _unresolved:
+            _unresolved[pid] = {"t": t, "mode": r.get("mode"), "order": r.get("order") or {}, "tag": r.get("plan"), "on_placed": None}
+
+
+def settle(pid):
+    """Ask Alpaca about an unconfirmed order. None while that can't be told; else {"placed": bool, "order": ...}."""
+    u = _unresolved.get(pid)
+    if not u:
+        return None
+    try:
+        o = lookup("ap-" + pid, u["mode"])
+    except BrokerError:
+        return None
+    with _lock:
+        if _unresolved.pop(pid, None) is None:
+            return None                                  # another request settled it first
+    if o is None:
+        log("not_placed", mode=u["mode"], preview=pid, order=u["order"])
+        return {"placed": False}
+    return {"placed": True, "order": accepted(pid, u["mode"], u["order"], o, u.get("tag"), u.get("on_placed"))}
+
+
+def unconfirmed(mode):
+    restore()
+    return [{"preview": k, "symbol": v["order"].get("symbol"), "side": v["order"].get("side"), "t": int(v["t"] * 1000)}
+            for k, v in list(_unresolved.items()) if v["mode"] == mode]
+
+
+def settle_all(mode):
+    """Try to settle every unconfirmed order in this mode; returns the ones still unknown."""
+    for u in unconfirmed(mode):
+        settle(u["preview"])
+    return unconfirmed(mode)
+
+
+def pending_reply(pid):
+    u = _unresolved.get(pid) or {"order": {}}
+    return {"pending": True, "preview": pid, "symbol": u["order"].get("symbol"), "side": u["order"].get("side"),
+            "message": "Alpaca did not answer in time, so Pulse can't tell yet whether the order went through. It is checking "
+                       "with Alpaca now. Don't place it again: another order can't be prepared until this is settled."}
+
+
+def order_check(raw):
+    """The page asks about an unconfirmed order: still unknown, placed (with the order), or not placed."""
+    pid = str(raw.get("preview") or "")
+    restore()
+    if pid not in _unresolved:
+        return {"pending": False, "known": False}
+    r = settle(pid)
+    if r is None:
+        return pending_reply(pid)
+    return {"pending": False, "known": True, "placed": r["placed"], "order": r.get("order")}
 
 
 def cancel(raw):

@@ -144,7 +144,7 @@ class PriceAgeTests(unittest.TestCase):
         self.assertAlmostEqual(p["tradeAge"], 5, delta=1)
 
     def test_a_streamed_price_counts_as_current(self):
-        q = {"quotes": [{"price": 150.0, "bid": 149.95, "ask": 150.05, "src": {"how": "streamed", "name": "Alpaca · IEX", "t": time.time() * 1000}}],
+        q = {"quotes": [{"price": 150.0, "bid": 149.95, "ask": 150.05, "quoteT": time.time() * 1000 - 1000, "src": {"how": "streamed", "name": "Alpaca · IEX", "t": time.time() * 1000}}],
              "baseAge": 90.0}
         with mock.patch.object(server, "quotes", return_value=q), \
                 mock.patch.object(server, "check", return_value={"price": 150.0, "bid": 149.9, "ask": 150.1, "age": 120.0}):

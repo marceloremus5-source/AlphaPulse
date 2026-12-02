@@ -31,16 +31,74 @@ from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
 NYZ = ZoneInfo("America/New_York")
-# NYSE full-day holidays and 1:00 PM ET early closes, 2026 to 2028 (nyse.com/markets/hours-calendars).
-HOLIDAYS = {
-    "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03",
-    "2026-09-07", "2026-11-26", "2026-12-25",
-    "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05",
-    "2027-09-06", "2027-11-25", "2027-12-24",
-    "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19", "2028-07-04", "2028-09-04",
-    "2028-11-23", "2028-12-25",
-}
-EARLY_CLOSE = {"2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"}
+# NYSE full-day holidays and 1:00 PM ET early closes, worked out from the exchange's standing rules for any year
+# (nyse.com/markets/hours-calendars), so recurring plans don't run past the end of a hand-typed list.
+# One-off closures the rules can't predict (a national day of mourning, say) go in EXTRA_CLOSED.
+EXTRA_CLOSED = set()
+
+
+def easter(y):
+    """Easter Sunday (Gregorian), by the anonymous Gregorian algorithm."""
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 19 * l) // 433
+    month = (h + l - 7 * m + 90) // 25
+    return dt.date(y, month, (h + l - 7 * m + 33 * month + 19) % 32)
+
+
+def nth_weekday(y, month, weekday, n):
+    """The nth weekday (Monday 0) of a month; n = -1 is the last."""
+    if n > 0:
+        d = dt.date(y, month, 1)
+        return d + dt.timedelta(days=(weekday - d.weekday()) % 7 + 7 * (n - 1))
+    d = dt.date(y + (month == 12), month % 12 + 1, 1) - dt.timedelta(days=1)
+    return d - dt.timedelta(days=(d.weekday() - weekday) % 7)
+
+
+def observed(d):
+    """A fixed-date holiday on a Saturday is taken the Friday before, on a Sunday the Monday after."""
+    return d - dt.timedelta(days=1) if d.weekday() == 5 else d + dt.timedelta(days=1) if d.weekday() == 6 else d
+
+
+_cal = {}
+
+
+def nyse_year(y):
+    """(full-day holidays {iso: name}, early-close days {iso}) for one year."""
+    if y not in _cal:
+        h = {}
+        ny = dt.date(y, 1, 1)
+        if ny.weekday() != 5:                       # New Year's on a Saturday is not made up on the Friday before
+            h[observed(ny)] = "New Year's Day"
+        h[nth_weekday(y, 1, 0, 3)] = "Martin Luther King Jr. Day"
+        h[nth_weekday(y, 2, 0, 3)] = "Washington's Birthday"
+        h[easter(y) - dt.timedelta(days=2)] = "Good Friday"
+        h[nth_weekday(y, 5, 0, -1)] = "Memorial Day"
+        if y >= 2022:
+            h[observed(dt.date(y, 6, 19))] = "Juneteenth"
+        h[observed(dt.date(y, 7, 4))] = "Independence Day"
+        h[nth_weekday(y, 9, 0, 1)] = "Labor Day"
+        thanks = nth_weekday(y, 11, 3, 4)
+        h[thanks] = "Thanksgiving"
+        h[observed(dt.date(y, 12, 25))] = "Christmas"
+        early = {thanks + dt.timedelta(days=1)}
+        for d in (dt.date(y, 7, 3), dt.date(y, 12, 24)):     # the day before July 4 and Christmas, when it's a normal weekday
+            if d.weekday() < 4 and d not in h:
+                early.add(d)
+        _cal[y] = ({d.isoformat(): n for d, n in h.items() if d.year == y}, {d.isoformat() for d in early})
+    return _cal[y]
+
+
+def is_holiday(iso):
+    return iso in EXTRA_CLOSED or iso in nyse_year(int(iso[:4]))[0]
+
+
+def is_early_close(iso):
+    return iso in nyse_year(int(iso[:4]))[1]
 
 
 def ny_now():
@@ -49,7 +107,7 @@ def ny_now():
 
 def trading_day(d):
     """True for a weekday the NYSE is open (d is a date)."""
-    return d.weekday() < 5 and d.isoformat() not in HOLIDAYS
+    return d.weekday() < 5 and not is_holiday(d.isoformat())
 
 
 def et_ms(s):
@@ -270,7 +328,7 @@ def overlay(rows):
         tr, qu = (None, None) if PUBLIC else feed.market.latest(q["symbol"])
         if qu and qu.get("bp") and qu.get("ap") and qu.get("t") and now - qu["t"] < 120000:
             q["bid"], q["ask"], q["bidSize"], q["askSize"] = qu["bp"], qu["ap"], qu.get("bs"), qu.get("as")
-            q["quoteSrc"] = h["name"]
+            q["quoteSrc"], q["quoteT"] = h["name"], qu["t"]
         if not tr or not tr.get("p"):
             continue
         st, p = q.get("status"), tr["p"]
@@ -2041,7 +2099,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(raw, dict):
                 raw = {}
             acts = {"/api/broker/preview": preview_order, "/api/broker/recurring": recurring_act,
-                    "/api/broker/order": place_order, "/api/broker/cancel": broker.cancel,
+                    "/api/broker/order": place_order, "/api/broker/order-check": broker.order_check, "/api/broker/cancel": broker.cancel,
                     "/api/broker/mode": broker.set_mode, "/api/broker/reveal": lambda r: reveal_keys(),
                     "/api/broker/keys": broker.save_keys, "/api/broker/forget": broker.remove_keys}
             if self.path not in acts:
@@ -2185,7 +2243,7 @@ def preview_order(raw):
 
 
 def place_order(raw):
-    return broker.place(raw, on_placed=recurring.mark_placed)
+    return broker.place(raw, on_placed=recurring.mark_placed, last_price=broker_price)
 
 
 def recurring_view():
@@ -2197,28 +2255,38 @@ def recurring_act(raw):
 
 
 def broker_price(sym):
-    """The price an order preview is based on: the last trade (Alpaca stream or CNBC), the bid and ask
-    (Nasdaq while it is answering, else the stream), how many seconds old that price data is, and its source."""
+    """The price an order is checked against: the last trade (Alpaca stream, CNBC or Nasdaq), the bid and ask,
+    and for each how old it is. age is seconds since the price source last answered (a live stream answers as
+    trades happen); tradeAge is seconds since the last trade itself; quoteAge is seconds since the bid and ask
+    were set (the stream's own quote time, or when Nasdaq answered); realTime is False when the source says
+    its price is delayed. The freshest real-time bid and ask is used."""
     r = attempt(quotes, [sym])
     q = (r or {}).get("quotes", [None])[0] if (r or {}).get("quotes") else None
     c = attempt(check, sym) or {}
     if not q and c.get("price") is None:
         return None
+    now = time.time() * 1000
     if q:
         src = q.get("src") or {}
         streamed = src.get("how") == "streamed"
         price, name = q.get("price"), src.get("name") or "CNBC"
         age = 0.0 if streamed else (r.get("baseAge") or 0.0)      # a live stream delivers trades as they happen
-        trade_age = (time.time() * 1000 - src["t"]) / 1000 if src.get("t") else None
+        real = True if streamed else src.get("realTime")
+        trade_age = (now - src["t"]) / 1000 if src.get("t") else None
     else:
         price, name, age, trade_age = c.get("price"), "Nasdaq", c.get("age") or 0.0, None
-    bid, ask = None, None
-    if c.get("bid") and c.get("ask") and (c.get("age") or 0) < 30:
-        bid, ask = c["bid"], c["ask"]
-    elif q and q.get("bid") and q.get("ask"):
-        bid, ask = q["bid"], q["ask"]
-    return {"price": price, "bid": bid, "ask": ask, "src": name,
-            "age": round(age, 1), "tradeAge": round(trade_age, 1) if trade_age is not None else None}
+        real = c.get("realTime")
+    books = []                                                   # (age in seconds, bid, ask)
+    if c.get("bid") and c.get("ask") and c.get("realTime") is not False:
+        books.append((c.get("age") or 0.0, c["bid"], c["ask"]))
+    if q and q.get("bid") and q.get("ask") and q.get("quoteT"):
+        books.append((max(0.0, (now - q["quoteT"]) / 1000), q["bid"], q["ask"]))
+    bid = ask = quote_age = None
+    if books:
+        quote_age, bid, ask = min(books)
+    return {"price": price, "bid": bid, "ask": ask, "src": name, "realTime": None if real is None else bool(real),
+            "age": round(age, 1), "tradeAge": round(trade_age, 1) if trade_age is not None else None,
+            "quoteAge": round(quote_age, 1) if quote_age is not None else None}
 
 
 def reveal_keys():

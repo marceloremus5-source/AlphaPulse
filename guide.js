@@ -137,8 +137,8 @@ const GUIDES = [
   {title: 'VWAP on the 1-day chart', steps: [
     st('#togs', 'Volume-weighted average price', 'On the 1D chart, VWAP is the average price paid today, weighted by how many shares traded at each price. Traders use it as a fair-value line: price above VWAP means today\'s buyers are in profit on average.')]},
   {title: 'Volume profile', steps: [
-    st('#togs', 'Volume at each price', '<b>Volume profile</b> adds sideways bars on the right showing how many shares traded at each price over the bars on screen. Long bars mark prices where many shares changed hands; traders often watch them as support or resistance.'),
-    st('#chart', 'Most traded price and value area', 'The gold bar and dotted line are the most traded price (the point of control). The blue bars around it hold 70% of the volume (the value area). The legend under the chart gives both. Zoom in and the profile covers only what is on screen.')]},
+    st('#togs', 'Volume at each price', '<b>Volume profile</b> adds sideways bars on the right estimating how many shares traded at each price over the bars on screen. It is an estimate: each bar\'s volume is spread evenly between its high and low, because bars don\'t record exactly where inside that range shares traded. Long bars suggest prices where many shares changed hands.'),
+    st('#chart', 'Estimated busiest price and value area', 'The gold bar and dotted line are the estimated busiest price (an estimated point of control). The blue bars around it hold about 70% of the estimated volume (the value area). Treat both as rough guides, not exact levels. The legend under the chart gives both. Zoom in and the profile covers only what is on screen.')]},
   {title: 'Volume, RSI and MACD panels', steps: [
     st('#togs', 'Volume', 'Bars under the price show shares traded in each period, green when the price rose and red when it fell.'),
     st('#togs', 'RSI', 'The Relative Strength Index runs from 0 to 100. Above 70 is often called overbought, below 30 oversold. It measures momentum, not value.'),
