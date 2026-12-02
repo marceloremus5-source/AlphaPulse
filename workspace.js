@@ -27,7 +27,21 @@ document.head.append(css);
 const ids = v => Object.entries(AP.VIEW).filter(([id, view]) => view === v && $('#' + id)).map(([id]) => id);
 const DEFAULT = {}; for (const v in VIEWS) DEFAULT[v] = ids(v);           // document order, as shipped
 const blank = () => ({order: {}, hidden: {}});
-let L = Object.assign(blank(), store.get('ap.layout', {})), editing = false;
+// Saved layouts are checked before use: {order: {view: [panel ids]}, hidden: {view: [panel ids]}}. Anything else
+// in them (from an old backup, say) is dropped rather than allowed to stop the page.
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+function clean(x){
+  const out = blank(); if (!isObj(x)) return out;
+  for (const part of ['order', 'hidden']) if (isObj(x[part])) for (const [v, list] of Object.entries(x[part]))
+    if (VIEWS[v] && Array.isArray(list)) out[part][v] = list.filter(id => typeof id === 'string');
+  return out;
+}
+function layouts(){
+  const all = store.get('ap.layouts', {}), out = {};
+  if (isObj(all)) for (const [n, l] of Object.entries(all)) if (isObj(l) && n.trim()) out[n] = l;
+  return out;
+}
+let L = clean(store.get('ap.layout', {})), editing = false, naming = false;
 const save = () => store.set('ap.layout', L);
 function order(v){
   const want = (L.order[v] || []).filter(id => DEFAULT[v].includes(id));
@@ -53,26 +67,28 @@ function bar(){
   let b = $('#lytBar');
   if (!editing){ if (b) b.remove(); return; }
   if (!b){ b = document.createElement('div'); b.id = 'lytBar'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'Customize layout'); document.body.append(b); }
-  const v = S.viewTab, names = Object.keys(store.get('ap.layouts', {}));
+  const v = S.viewTab, names = Object.keys(layouts());
   const hid = VIEWS[v] ? [...AP.layoutHidden(v)] : [];
-  setH(b, `<span>${VIEWS[v] ? `Arranging <b>${VIEWS[v]}</b>: move panels with ↑ ↓, or hide them.` : 'Open Stock, Trade, Portfolio, Markets or Research to arrange its panels.'}</span>
+  const can = Object.keys(VIEWS).filter(x => DEFAULT[x].length).map(x => VIEWS[x]);
+  setH(b, `<span>${VIEWS[v] ? `Arranging <b>${VIEWS[v]}</b>: move panels with ↑ ↓, or hide them.` : `Open ${can.slice(0, -1).join(', ')} or ${can[can.length - 1]} to arrange its panels.`}</span>
     ${hid.length ? `<span class="hid">Hidden: ${hid.map(id => `<button data-lyt="show" data-id="${id}">+ ${esc(TITLE(id))}</button>`).join('')}</span>` : ''}
     <span class="sp"></span>
-    <button data-lyt="saveas">Save layout as…</button>
+    ${naming ? '<input id="lytName" maxlength="40" placeholder="Layout name, e.g. Trading" aria-label="Name for this layout"><button data-lyt="savename">Save</button><button data-lyt="cancelname">Cancel</button>'
+      : '<button data-lyt="saveas">Save layout as…</button>'}
     ${names.length ? `<select id="lytLoad" aria-label="Load a saved layout"><option value="">Load saved…</option>${names.map(n => `<option>${esc(n)}</option>`).join('')}</select><button data-lyt="del" title="Delete the layout chosen in the list">Delete</button>` : ''}
     ${VIEWS[v] ? '<button data-lyt="reset">Reset this view</button>' : ''}<button class="done" data-lyt="done">Done</button>`);
   controls();
 }
 function edit(on){
-  editing = on ?? !editing;
+  editing = on ?? !editing; naming = false;
   document.body.classList.toggle('lyt-edit', editing);
   if (editing && !VIEWS[S.viewTab]) AP.setView('stock');
   bar();
 }
 function load(name){
-  const all = store.get('ap.layouts', {});
+  const all = layouts();
   if (!all[name]) return false;
-  L = Object.assign(blank(), JSON.parse(JSON.stringify(all[name]))); save(); refresh();
+  L = clean(all[name]); save(); refresh();
   AP.toast?.(`Layout “${name}” loaded.`);
   return true;
 }
@@ -90,27 +106,36 @@ document.addEventListener('click', e => {
   else if (a === 'hide'){ L.hidden[v] = [...new Set([...(L.hidden[v] || []), id])]; save(); refresh(); }
   else if (a === 'show'){ L.hidden[v] = (L.hidden[v] || []).filter(x => x !== id); save(); refresh(); $('#' + id).scrollIntoView({block: 'nearest'}); }
   else if (a === 'reset'){ delete L.order[v]; delete L.hidden[v]; save(); refresh(); }
-  else if (a === 'saveas'){
-    const n = (prompt('Name this layout (for example “Trading” or “Research”):') || '').trim().slice(0, 40);
-    if (!n) return;
-    const all = store.get('ap.layouts', {}); all[n] = L; store.set('ap.layouts', all); bar(); AP.toast?.(`Layout “${n}” saved. Press Shift and a number key to switch layouts.`);
-  }
+  else if (a === 'saveas'){ naming = true; bar(); $('#lytName')?.focus(); }
+  else if (a === 'savename') saveAs();
+  else if (a === 'cancelname'){ naming = false; bar(); $('#lytBar [data-lyt="saveas"]')?.focus(); }
   else if (a === 'del'){
     const n = $('#lytLoad')?.value; if (!n) return AP.toast?.('Choose a layout in the list first.');
-    const all = store.get('ap.layouts', {}); delete all[n]; store.set('ap.layouts', all); bar();
+    const all = layouts(); delete all[n]; store.set('ap.layouts', all); bar();
   }
   else if (a === 'done') edit(false);
 });
+// Layouts are named in a field in the layout bar: browsers in some frames (claude.ai's, for one) block prompt().
+function saveAs(){
+  const f = $('#lytName'), n = (f?.value || '').trim().slice(0, 40);
+  if (!n){ AP.toast?.('Type a name for the layout first.'); f?.focus(); return; }
+  const all = layouts(), had = !!all[n]; all[n] = clean(L); store.set('ap.layouts', all);
+  naming = false; bar(); $('#lytBar [data-lyt="saveas"]')?.focus();
+  const i = Object.keys(all).indexOf(n);
+  AP.toast?.(`Layout “${n}” ${had ? 'replaced' : 'saved'}.${i < 9 ? ` Press Shift+${i + 1} to switch to it.` : ''}`);
+}
 document.addEventListener('change', e => { if (e.target.id === 'lytLoad' && e.target.value) load(e.target.value); });
 AP.onView.push(() => { if (editing) bar(); });
 
 /* ---------- keyboard ---------- */
-const KEYS = [
-  ['1 – 6', 'Switch views (Home, Stock, Trade, Portfolio, Markets, Research)'],
+// Built from the view tabs on the page, so the numbers match what each key opens (the shared copy has no Portfolio).
+const tabs = () => [...document.querySelectorAll('#views button')].filter(b => !b.hidden).slice(0, 9);
+const KEYS = () => [
+  [`1 – ${tabs().length}`, `Switch views (${tabs().map((b, i) => `${i + 1} ${b.textContent.trim()}`).join(', ')})`],
   ['[  ]', 'Previous or next view'],
   ['/', 'Search for a stock'],
   ['j  k', 'Next or previous stock in your watchlist'],
-  ['b  s', 'Buy or sell the current stock (opens the order ticket)'],
+  ['b  s', AP.broker ? 'Buy or sell the current stock (opens the order ticket, or the paper ticket without an Alpaca account)' : 'Buy or sell the current stock on the paper-trading ticket (opens Trade)'],
   ['w', 'Open or close the watchlist'],
   ['f', 'Jump to the price chart'],
   ['Shift + 1 – 9', 'Load a saved layout'],
@@ -124,13 +149,22 @@ function help(on){
   if (on === false || (on === undefined && k)){ if (k){ k.remove(); help.back?.focus?.(); } return; }
   if (k) return;
   help.back = document.activeElement;
-  const names = Object.keys(store.get('ap.layouts', {}));
+  const names = Object.keys(layouts());
   k = document.createElement('div'); k.id = 'kbd'; k.setAttribute('role', 'dialog'); k.setAttribute('aria-modal', 'true'); k.setAttribute('aria-label', 'Keyboard shortcuts');
-  k.innerHTML = `<div class="box"><h2>Keyboard shortcuts</h2><table>${KEYS.map(([a, b]) => `<tr><td>${a.split(/\s+/).map(x => /^[–+]$/.test(x) ? x : `<kbd>${esc(x)}</kbd>`).join(' ')}</td><td>${esc(b)}</td></tr>`).join('')}</table>
+  k.innerHTML = `<div class="box"><h2>Keyboard shortcuts</h2><table>${KEYS().map(([a, b]) => `<tr><td>${a.split(/\s+/).map(x => /^[–+]$/.test(x) ? x : `<kbd>${esc(x)}</kbd>`).join(' ')}</td><td>${esc(b)}</td></tr>`).join('')}</table>
     ${names.length ? `<p class="note">Saved layouts: ${names.slice(0, 9).map((n, i) => `<kbd>Shift+${i + 1}</kbd> ${esc(n)}`).join(' · ')}</p>` : ''}
     <div class="hm-acts"><button class="btn" id="kbdClose">Close</button></div></div>`;
   document.body.append(k);
   k.addEventListener('click', e => { if (e.target === k || e.target.id === 'kbdClose') help(false); });
+  // Keep keyboard focus inside the dialog, as the tutorials dialog does: Tab wraps from the last control to the first.
+  k.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const f = [...k.querySelectorAll('button,[href],input,select,[tabindex]:not([tabindex="-1"])')].filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (i === -1 || i === f.length - 1)){ e.preventDefault(); f[0].focus(); }
+  });
   $('#kbdClose').focus();
 }
 const views = () => [...document.querySelectorAll('#views button')].map(b => b.dataset.view);
@@ -141,13 +175,18 @@ function step(n){
   AP.select(next);
 }
 document.addEventListener('keydown', e => {
+  if (e.target.id === 'lytName'){                     // Enter saves the name, Esc puts the button back
+    if (e.key === 'Enter'){ e.preventDefault(); saveAs(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); naming = false; bar(); $('#lytBar [data-lyt="saveas"]')?.focus(); }
+    return;
+  }
   if (e.key === 'Escape'){ if ($('#kbd')){ help(false); e.preventDefault(); } else if (editing){ edit(false); e.preventDefault(); } return; }
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
   if ($('#kbd') && e.key !== '?') return;
   const vs = views(), digit = /^Digit([1-9])$/.exec(e.code);
   if (digit && e.shiftKey){
-    const n = Object.keys(store.get('ap.layouts', {}))[+digit[1] - 1];
+    const n = Object.keys(layouts())[+digit[1] - 1];
     if (n){ e.preventDefault(); load(n); }
     return;
   }
@@ -156,8 +195,15 @@ document.addEventListener('keydown', e => {
   else if (k === '[' || k === ']'){ e.preventDefault(); const i = vs.indexOf(S.viewTab); go(vs[((i < 0 ? 0 : i) + (k === ']' ? 1 : -1) + vs.length) % vs.length]); }
   else if (k === 'j' || k === 'k'){ e.preventDefault(); step(k === 'j' ? 1 : -1); }
   else if (k === 'b' || k === 's'){
+    // The Alpaca ticket when an account is connected; otherwise the paper ticket, set to Buy or Sell with the cursor
+    // in its quantity field.
+    const side = k === 'b' ? 'buy' : 'sell';
     e.preventDefault(); go('trade');
-    if (!(AP.broker && AP.broker.prefill(k === 'b' ? 'buy' : 'sell'))){ const p = $('#sec-paper'); if (p){ p.scrollIntoView({block: 'start'}); AP.toast?.('Connect an Alpaca account to use the order ticket; this is the paper trading panel.'); } }
+    if (AP.broker && AP.broker.prefill(side)) return;
+    AP.paper?.side?.(side);
+    const p = $('#sec-paper');
+    if (p){ p.scrollIntoView({block: 'start'}); requestAnimationFrame(() => $('#ptQty')?.focus({preventScroll: true})); }
+    AP.toast?.(`Paper ticket set to ${side === 'buy' ? 'Buy' : 'Sell'}.${AP.broker ? ' Connect an Alpaca account in the order ticket to trade for real.' : ''}`);
   }
   else if (k === 'w'){ e.preventDefault(); $('#wlBtn')?.click(); }
   else if (k === 'f'){ e.preventDefault(); go('stock'); $('#chart')?.focus(); }

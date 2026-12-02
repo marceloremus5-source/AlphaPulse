@@ -9,7 +9,7 @@ const {$, esc, store, SNAP} = AP;
 const st = (t, h, b, o) => Object.assign({t, h, b}, o || {});
 const pickATM = () => { if (!AP.paper?.selected()) document.querySelector('#options tr.atm td.pk[data-opt="C"]')?.click(); };
 
-const GUIDES = [
+const ALL_GUIDES = [
 {key: 'start', title: 'Getting started', view: 'stock', sec: [],
  intro: 'What Pulse shows, where everything lives, and how to tell the data is live.',
  tuts: [
@@ -198,10 +198,10 @@ const GUIDES = [
  tuts: [
   {title: 'Reading the table', steps: [
     st('#rel', 'Rows and columns', 'The top row is this stock. Below it are its sector fund, the Nasdaq-100 and S&P 500, and its largest peers by company value. Columns show the change today, over 5 days, 1 month and 3 months.')]},
-  {title: 'The lead column', steps: [
-    st('#rel', 'Ahead or behind', 'The last column is how many percentage points this stock is ahead (positive) or behind (negative) each row over one month. Behind its sector and peers points to a company-specific issue.')]},
+  {title: 'Leads and lags', steps: [
+    st('#rel', 'Ahead or behind', 'The last column says by how many percentage points this stock <b>leads</b> (is ahead of) or <b>lags</b> (is behind) each row over one month. Lagging its sector and peers points to a company-specific issue.')]},
   {title: 'Jump to a peer', steps: [
-    st('#rel', 'Click any row', 'Click a sector fund, index or peer to open it. The page scrolls back to the top on the new stock.')]},
+    st('#rel', 'Click any row', 'Click a sector fund, index or peer to open it. The page scrolls back to the top on the new stock. In the shared copy only the saved tickers open; the others are plain text.')]},
  ]},
 
 {key: 'tech', title: 'Trend, momentum and volume', view: 'stock', sec: ['sec-tech'],
@@ -418,9 +418,6 @@ const GUIDES = [
 /* ------------------------------------------------------------------ styles */
 const css = document.createElement('style');
 css.textContent = `
-.gd-q{border:1px solid var(--line2);background:var(--panel2);color:var(--muted);border-radius:8px;padding:0 10px;min-height:32px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
-.gd-q:hover{color:var(--text);border-color:var(--accent)}
-.gd-q::before{content:"?";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#06202e;font-size:11px;font-weight:800}
 #gdSpot{position:fixed;z-index:60;border-radius:12px;box-shadow:0 0 0 9999px rgba(3,7,18,.62);outline:2px solid var(--accent);pointer-events:none;transition:all .18s ease}
 #gdSpot.none{outline:0;width:0!important;height:0!important;left:50%!important;top:50%!important}
 #gdTip{position:fixed;z-index:61;width:min(380px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:14px 16px 12px;box-shadow:0 20px 50px rgba(0,0,0,.6);color:var(--text)}
@@ -430,10 +427,6 @@ css.textContent = `
 #gdTip .gd-prog{height:3px;background:var(--line);border-radius:3px;margin:12px 0 10px;overflow:hidden} #gdTip .gd-prog i{display:block;height:100%;background:var(--accent)}
 #gdTip .nav{display:flex;gap:8px;align-items:center}
 #gdTip .nav .sp{flex:1}
-.gd-b{min-height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--line2);background:#16213a;color:var(--text);font-weight:700;font-size:13px}
-.gd-b.pri{background:var(--accent);border-color:var(--accent);color:#06202e}
-.gd-b.ghost{background:none;color:var(--muted)}
-.gd-b:disabled{opacity:.4}
 #gdModal{position:fixed;inset:0;z-index:55;background:rgba(3,7,18,.7);display:flex;justify-content:center;align-items:flex-start;padding:calc(24px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px));overflow:auto}
 #gdModal .panel{width:min(860px,100%);background:var(--bg);border:1px solid var(--line2);border-radius:16px;padding:18px;box-shadow:0 30px 70px rgba(0,0,0,.6)}
 #gdModal .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
@@ -452,13 +445,13 @@ css.textContent = `
 .gd-t .ck{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;font-size:11px;color:#06202e}
 .gd-t.done .ck{background:var(--up);border-color:var(--up)}
 .gd-t span.n{margin-left:auto;color:var(--muted);font-size:11.5px;flex:none}
-#gdWelcome{background:var(--panel2);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin:0 0 16px}
-#gdWelcome b{display:block;margin-bottom:4px} #gdWelcome p{margin:0 0 10px;color:#c5d0e6;font-size:13px}
 @media (prefers-reduced-motion:reduce){#gdSpot{transition:none}}`;
 document.head.append(css);
 
+const GUIDES = ALL_GUIDES.filter(g => g.key !== 'broker' || AP.broker);
+
 /* ------------------------------------------------------------------ state */
-const done = store.get('ap.guideDone', {});
+const done = (v => v && typeof v === 'object' && !Array.isArray(v) ? v : {})(store.get('ap.guideDone', {}));
 const tid = (g, i) => g.key + ':' + i;
 const fullOf = g => ({id: g.key + ':all', title: 'Full walkthrough', steps: [
   st('', g.title, g.intro + ` This walkthrough covers all ${g.tuts.length} topics in this section, one after another.`),
@@ -618,34 +611,8 @@ function openCenter(key){
 function closeCenter(){ const m = $('#gdModal'); if (!m) return; m.remove(); if (m._opener?.isConnected) m._opener.focus({preventScroll: true}); }
 GUIDES.forEach(g => g.tuts.forEach((t, i) => { t.id = tid(g, i); }));
 
-/* ------------------------------------------------------------------ Guide buttons on every section */
-for (const g of GUIDES) for (const id of g.sec){
-  const sec = document.getElementById(id); if (!sec) continue;
-  const b = document.createElement('button'); b.className = 'gd-q'; b.dataset.guide = g.key;
-  b.textContent = 'Guide'; b.title = 'Tutorials for ' + g.title; b.setAttribute('aria-label', 'Open the tutorials for ' + g.title);
-  const ch = sec.querySelector('.ch'), col = ch?.querySelector('.col');
-  if (ch) col ? ch.insertBefore(b, col) : ch.append(b);
-  else sec.querySelector('.id')?.append(b);
-}
-document.addEventListener('click', e => {
-  const b = e.target.closest('.gd-q'); if (b){ e.stopPropagation(); openCenter(b.dataset.guide); return; }
-  if (e.target.closest('#learnBtn')){ e.stopPropagation(); openCenter(); }
-}, true);
-// The two watchlist sections and search have no card of their own; their guides open from Learn.
-
-/* ------------------------------------------------------------------ first visit */
-// A card at the top of Home rather than a box that pops up over the page after a delay.
-const homeCard = document.getElementById('sec-home');
-if (!store.get('ap.guideSeen', false) && homeCard){
-  const w = document.createElement('div'); w.id = 'gdWelcome'; w.setAttribute('role', 'region'); w.setAttribute('aria-label', 'Welcome');
-  w.innerHTML = '<b>New to Pulse?</b><p>Take the two-minute tour, or open <b>Learn</b> any time for tutorials on every section and tool.</p><div class="nav" style="display:flex;gap:8px"><button class="gd-b pri" data-w="go">Start the tour</button><button class="gd-b ghost" data-w="no">Not now</button></div>';
-  w.addEventListener('click', e => {
-    const b = e.target.closest('[data-w]'); if (!b) return;
-    store.set('ap.guideSeen', true); w.remove();
-    if (b.dataset.w === 'go') start(GUIDES[0], GUIDES[0].tuts[0]);
-  });
-  const head = homeCard.querySelector('.ch'); head ? head.after(w) : homeCard.prepend(w);
-}
+/* The Guide buttons, the Learn button and the first-visit card are set up by index.html, which loads this file
+   only when one of them is pressed. */
 
 function progress(){
   let n = 0, total = 0, next = null;

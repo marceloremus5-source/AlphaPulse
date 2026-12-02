@@ -132,6 +132,8 @@ LOG_PATH = os.environ.get("PULSE_OUTLOOK_LOG") or os.path.join(ROOT, "outlook_lo
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 SYM_RE = re.compile(r"^[A-Z0-9.\-]{1,12}$")
+# The shared copy's data files (make_share.py --split): <T>.json, <T>.<range>.json, <T>.more.json and symbols.json.
+SNAP_FILE_RE = re.compile(r"^([A-Z0-9][A-Z0-9.\-]{0,15}(\.more)?|symbols)$")
 NASDAQ = "https://api.nasdaq.com/api/"
 
 _cache = {}
@@ -275,8 +277,7 @@ def quotes(symbols, ttl=1.5):
             "low": num(q.get("low")),
             "volume": num(q.get("volume")),
             "volumeText": q.get("volume_alt"),
-            "avgVolText": q.get("tendayavgvol"),
-            "volVsAvg": num(q.get("pcttendayvol")),
+            "volVsAvg": num(q.get("pcttendayvol")),        # read by insight() as the 10-day volume ratio
             "pe": num(q.get("pe")),
             "eps": num(q.get("eps")),
             "mktCap": q.get("mktcapView"),
@@ -445,28 +446,39 @@ def session_bars(bars):
     return out
 
 
+def prior_close(dl, day):
+    """The close of the last daily bar before `day` (YYYYMMDD), or None."""
+    before = [b["c"] for b in dl if b["d"] < day and not b.get("live")]
+    return before[-1] if before else None
+
+
 def chart(symbol, rng):
-    warm, warm_d = [], []
+    # "base" is the close before the range starts: the page measures the range's change from it, so
+    # the change is the same whatever interval the bars are combined into.
+    warm, warm_d, base, avg_days = [], [], None, []
     if rng == "1D":
         bars = session_bars(series(symbol, "1D", 20))
         if bars:
             last = bars[-1]["d"]
             bars = with_vwap([b for b in bars if b["d"] == last])
+            base = prior_close(attempt(daily, symbol) or [], last)
     elif rng == "1W":
         bars = session_bars(series(symbol, "5D", 60))
         keep = sorted({b["d"] for b in bars})[-5:]
         bars = [b for b in bars if b["d"] in keep]
-        # carry each day's 50/200-day averages onto its intraday bars
+        # each day's 50/200-day averages, sent once per day as [first bar's time, 50-day, 200-day];
+        # the page carries them onto that day's intraday bars
         dl = attempt(daily, symbol) or []
         closes = [b["c"] for b in dl]
         avg = {b["d"]: (a, c) for b, a, c in zip(dl, sma(closes, 50), sma(closes, 200))}
-        last = (None, None)
+        last, seen = (None, None), set()
         for b in bars:
             last = avg.get(b["d"], last)
-            if last[0] is not None:
-                b["m50"] = round(last[0], 4)
-            if last[1] is not None:
-                b["m200"] = round(last[1], 4)
+            if b["d"] not in seen:
+                seen.add(b["d"])
+                avg_days.append([b["t"]] + [round(v, 4) if v is not None else None for v in last])
+        if keep:
+            base = prior_close(dl, keep[0])
     elif rng == "5Y":
         bars = series(symbol, "5Y", 3600)          # weekly bars
         if bars:
@@ -495,6 +507,11 @@ def chart(symbol, rng):
     if warm:
         out["warm"] = warm
         out["warmD"] = warm_d
+        base = warm[-1]
+    if base is not None:
+        out["base"] = base
+    if avg_days:
+        out["avgDays"] = avg_days
     return out
 
 
@@ -720,19 +737,30 @@ def title_words(t):
 
 
 def merge(items, hours):
-    """Newest first, with the same story from several outlets kept once (near-identical titles)."""
+    """Newest first, with the same story from several outlets kept once (near-identical titles).
+    Each kept story counts the other outlets that carried it in "outlets", to rank top headlines."""
     cutoff = (time.time() - hours * 3600) * 1000
-    seen, kept, out = set(), [], []
+    seen, kept, out = {}, [], []
     for it in sorted((i for i in items if i.get("time") and i["time"] >= cutoff), key=lambda i: i["time"], reverse=True):
         key = re.sub(r"[^a-z0-9]", "", it["title"].lower())[:70]
-        if not key or key in seen:
+        if not key:
             continue
         words = title_words(it["title"])
-        if len(words) >= 4 and any(len(words & w) / len(words | w) >= 0.75 for w in kept):
+        dup = seen.get(key)
+        if dup is None and len(words) >= 4:
+            dup = next((i for i, w in enumerate(kept) if len(words & w) / len(words | w) >= 0.75), None)
+        if dup is not None:
+            first = out[dup]
+            src = it.get("source") or it.get("via")
+            if src and src != (first.get("source") or first.get("via")) and src not in first.setdefault("_srcs", set()):
+                first["_srcs"].add(src)
+                first["outlets"] = len(first["_srcs"]) + 1
             continue
-        seen.add(key)
+        seen[key] = len(out)
         kept.append(words)
         out.append(it)
+    for it in out:
+        it.pop("_srcs", None)
     return out
 
 
@@ -1017,15 +1045,25 @@ MACRO_RE = re.compile(
     r"( \((MoM|YoY|QoQ)\))?$", re.I)
 
 
-def macro():
-    days, d = [], dt.date.today()
+# Nasdaq's calendar answers date=D with the events of the day before: asked for Thu 2026-12-10 it returns
+# Wednesday's FOMC decision, and asked for Saturday it returns Friday's jobs report. So each day is
+# fetched with the next day's date. tests/test_audit_fixes.py (MacroCalendar) checks that jobless claims land on Thursdays.
+NASDAQ_CAL_LAG = 1
+
+
+def macro_url(day):
+    return NASDAQ + "calendar/economicevents?date=" + (day + dt.timedelta(days=NASDAQ_CAL_LAG)).isoformat()
+
+
+def macro(start=None):
+    days, d = [], start or dt.date.today()
     while len(days) < 11:
         if d.weekday() < 5:
             days.append(d)
         d += dt.timedelta(days=1)
 
     def one(day):
-        url = NASDAQ + "calendar/economicevents?date=" + day.isoformat()
+        url = macro_url(day)
         rows = (json.loads(fetch(url, 21600, 10)).get("data") or {}).get("rows")
         if rows is None:                     # throttled reply: don't keep it, count the day as failed
             with _lock:
@@ -1070,23 +1108,58 @@ def load_log():
         return {}
 
 
+def close_hm(iso):
+    """The regular session's closing time on a trading day, as HHMM Eastern: 1 PM on early-close days."""
+    return "1300" if is_early_close(iso) else "1600"
+
+
+def session_over(q):
+    """True once the quote's trading day has ended. The feed's status says so after a normal close,
+    but on an early-close day it can keep saying the market is open until 4 PM, so the clock decides too."""
+    st = q.get("status")
+    if st not in ("REG_MKT", "PRE_MKT"):
+        return True
+    day, now = qdate(q), ny_now()
+    if st != "REG_MKT" or day != now.strftime("%Y%m%d"):
+        return False
+    return now.strftime("%H%M") >= close_hm("%s-%s-%s" % (day[:4], day[4:6], day[6:]))
+
+
+def regular_close(symbol, day):
+    """The last regular-session price of a day from its intraday bars, for when the feed's last price
+    may already include after-hours trades (early closes). None when the bars aren't there."""
+    hm = close_hm("%s-%s-%s" % (day[:4], day[4:6], day[6:]))
+    bars = [b for b in session_bars(series(symbol, "1D", 20)) if b["d"] == day and "0930" <= b["hm"] < hm]
+    return bars[-1]["c"] if bars else None
+
+
 def track(symbol, q, bars, read, score):
     """Log the read once per stock per trading day, at that day's closing price,
     score past reads against the closes that followed, and return the record."""
     day = qdate(q)
-    closed = q.get("status") not in ("REG_MKT", "PRE_MKT")    # today's session is over
+    closed = session_over(q)                                    # today's session is over
     done = [b for b in bars if b["d"] < day or (closed and b["d"] == day)]
     close_on = {b["d"]: b["c"] for b in done}
+    # Official closes of finished sessions, from the daily bars. They replace the price an entry was
+    # logged at, so a close logged late (after an early close) or mid-day is corrected the next day.
+    final = {b["d"]: b["c"] for b in bars if b["d"] < day and not b.get("live")}
     with _log_lock:
         log = load_log()
         key = "%s|%s" % (symbol, day)
         if key not in log and day and closed:
+            price = q["price"]
+            if q.get("status") == "REG_MKT":                     # the feed hasn't noticed an early close
+                price = attempt(regular_close, symbol, day) or price
             log[key] = {"symbol": symbol, "date": day, "read": read, "score": score,
-                        "price": q["price"], "atClose": True}
+                        "price": price, "atClose": True}
         for e in log.values():
             if e["symbol"] != symbol:
                 continue
-            if not e.get("atClose") and e["date"] in close_on:   # older entries were logged mid-day
+            if e["date"] in final:
+                if e["price"] != final[e["date"]]:
+                    e["price"] = final[e["date"]]
+                e["atClose"] = True
+            elif not e.get("atClose") and e["date"] in close_on:   # older entries were logged mid-day
                 e["price"], e["atClose"] = close_on[e["date"]], True
             after = [b for b in done if b["d"] > e["date"]]
             if after:
@@ -1398,8 +1471,8 @@ def options(symbol, expiry="", strikes=""):
     today = dt.date.today()
     base = (NASDAQ + "quote/%s/option-chain?assetclass=stocks&limit=1500&offset=0&fromdate=%%s"
             "&todate=%%s&excode=oprac&callput=callput&money=%%s&type=all") % urllib.parse.quote(symbol)
-    rows = ((json.loads(fetch(base % (today.isoformat(), (today + dt.timedelta(days=60)).isoformat(), "at"),
-                              300, 12)).get("data") or {}).get("table") or {}).get("rows") or []
+    first_url = base % (today.isoformat(), (today + dt.timedelta(days=60)).isoformat(), "at")
+    rows = ((json.loads(fetch(first_url, 300, 12)).get("data") or {}).get("table") or {}).get("rows") or []
     exp, groups = None, {}
     for r in rows:
         if r.get("expirygroup"):
@@ -1411,10 +1484,10 @@ def options(symbol, expiry="", strikes=""):
             groups.setdefault(exp, []).append(r)
     dates = sorted(groups)
     pick = expiry if expiry in groups else next((d for d in dates if d > today.isoformat()), dates[0] if dates else None)
-    full = []
+    full, full_url = [], base % (pick, pick, "all") if pick else None
     if pick:                                     # every strike for the chosen expiry
         try:
-            got = ((json.loads(fetch(base % (pick, pick, "all"), 300, 15)).get("data") or {}).get("table") or {}).get("rows") or []
+            got = ((json.loads(fetch(full_url, 300, 15)).get("data") or {}).get("table") or {}).get("rows") or []
             full = [r for r in got if num(r.get("strike")) is not None]
         except Exception:
             full = []
@@ -1441,7 +1514,9 @@ def options(symbol, expiry="", strikes=""):
             if v >= 500 and oi and v >= 2 * oi:
                 unusual.append({"strike": r["strike"], "right": right, "volume": v, "openInterest": oi})
     unusual.sort(key=lambda u: u["volume"], reverse=True)
+    age = cache_age(full_url if complete else first_url) or 0.0     # when Nasdaq gave these quotes
     return {"symbol": symbol, "price": q["price"], "expiries": dates, "expiry": pick,
+            "asOf": int((time.time() - age) * 1000), "age": round(age, 1), "status": q.get("status"),
             "rows": [shown[k] for k in sorted(shown)], "allStrikes": complete,
             "stats": {"callVolume": cv, "putVolume": pv, "callOI": co, "putOI": po,
                       "pcVolume": round(pv / cv, 2) if cv else None, "pcOI": round(po / co, 2) if co else None},
@@ -1519,14 +1594,15 @@ def log_close(verbose=False):
     syms = load_state().get("watch") or DEFAULT_WATCH
     log, out = load_log(), []
     for q in (attempt(quotes, syms) or {}).get("quotes", []):
-        if q.get("status") in ("REG_MKT", "PRE_MKT"):
+        if not session_over(q):                  # also true after 1 PM on early-close days
             out.append("%s: session still open, nothing logged" % q["symbol"])
         elif "%s|%s" % (q["symbol"], qdate(q)) in log:
             out.append("%s: already logged for %s" % (q["symbol"], qdate(q)))
         else:
             r = attempt(insight, q["symbol"])
+            hist = ((r or {}).get("track") or {}).get("history") or [{}]
             out.append("%s: %s" % (q["symbol"], "logged %s at $%.2f" % (
-                r["outlook"]["read"], q["price"]) if r else "could not be logged"))
+                r["outlook"]["read"], hist[0].get("price", q["price"])) if r else "could not be logged"))
     if verbose:
         print("\n".join(out))
     return out
@@ -2184,7 +2260,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = os.path.join("share", "Pulse.html") if u.path == "/share" else "index.html"
                 with open(os.path.join(ROOT, name), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
-            if u.path.startswith("/snap/") and u.path.endswith(".json") and (SYM_RE.match(u.path[6:-5]) or u.path == "/snap/symbols.json"):
+            if u.path.startswith("/snap/") and u.path.endswith(".json") and SNAP_FILE_RE.match(u.path[6:-5]):
                 with open(os.path.join(ROOT, "share", "snap", u.path[6:]), "rb") as f:
                     return self.send(200, f.read(), "application/json")
             if u.path in ("/paper.js", "/guide.js", "/broker.js", "/portfolio.js", "/workspace.js"):

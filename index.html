@@ -50,6 +50,8 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rg
 .drop b{min-width:58px} .drop span{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drop em{font-style:normal;color:var(--dim);font-size:11px}
 .drop .empty{padding:10px;color:var(--muted)}
+.drop .nosave{display:flex;gap:10px;align-items:baseline;padding:9px 10px;color:var(--muted);cursor:default} .drop .nosave b{color:var(--text)}
+.drop .nosave em{margin-left:auto;font-style:normal;font-size:11.5px;white-space:nowrap}
 .pill{display:inline-flex;gap:7px;align-items:center;height:34px;padding:0 12px;border-radius:999px;
   border:1px solid var(--line2);background:var(--panel2);font-size:12px;font-weight:600;white-space:nowrap}
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--dim)}
@@ -160,7 +162,7 @@ h2{margin:0;font-size:15px;letter-spacing:.06em;text-transform:uppercase;display
 .ev.hot .date{background:#2a230d;color:var(--gold);border:1px solid #5a4a1f}
 .fact{display:flex;gap:10px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-bottom:8px;font-size:13px}
 .fact::before{content:"›";color:var(--accent);font-weight:700}
-.few{opacity:.5}
+.few{color:var(--muted)}                /* small samples: the muted colour, which keeps 5:1 contrast */
 .sub2{color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin:4px 0 10px}
 .sent{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .sent .top{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:7px;gap:10px;flex-wrap:wrap}
@@ -241,6 +243,8 @@ table.rs{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
 .filing{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;font-size:13px}
 .filing:hover b{text-decoration:underline} .filing .form{flex:none;min-width:58px;font-weight:700;color:var(--accent);font-size:12px}
 .filing span.t{color:var(--muted);font-size:12px;margin-left:auto;flex:none}
+.news a.filing{display:flex;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 0;margin:0}   /* beats .news a */
+.news a.filing:hover{background:none}
 #xcheck .ok{color:var(--up)} #xcheck .warn{color:var(--gold)}
 /* quote trust: source labels, feed health, stale prices */
 .src{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;background:#1a2540;color:#c5d0e6;vertical-align:1px}
@@ -285,6 +289,28 @@ table.rs{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
 .sw i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#c5d0e6;transition:transform .15s}
 .sw input:checked+i{background:var(--accent)} .sw input:checked+i::after{transform:translateX(20px);background:#06202e}
 .sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.sw input:disabled{cursor:not-allowed} .sw input:disabled+i{opacity:.4} .sw input:disabled+i::after{background:#7f8ca6}
+select:disabled,input:disabled{opacity:.55;cursor:not-allowed}
+/* tickers the shared copy has no data for: plain text with a hint */
+.nolink{cursor:default} .rs tr.nolink td{color:var(--muted)} .rs tr.nolink td:first-child{color:var(--text)}
+.warnc{color:var(--gold)}
+.mover.nolink,.hcell.nolink{cursor:default} .mover.nolink:hover,.hcell.nolink:hover{border-color:var(--line)}
+.lo{display:block;color:var(--muted);font-size:11px;font-weight:600}
+/* tutorials: the Guide buttons and the first-visit card exist before guide.js loads */
+.gd-q{border:1px solid var(--line2);background:var(--panel2);color:var(--muted);border-radius:8px;padding:0 10px;min-height:32px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.gd-q:hover{color:var(--text);border-color:var(--accent)}
+.gd-q::before{content:"?";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#06202e;font-size:11px;font-weight:800}
+.gd-b{min-height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--line2);background:#16213a;color:var(--text);font-weight:700;font-size:13px}
+.gd-b.pri{background:var(--accent);border-color:var(--accent);color:#06202e}
+.gd-b.ghost{background:none;color:var(--muted)}
+.gd-b:disabled{opacity:.4}
+#gdWelcome{background:var(--panel2);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin:0 0 16px}
+#gdWelcome > b{display:block;margin-bottom:4px} #gdWelcome p{margin:0 0 10px;color:#c5d0e6;font-size:13px}
+/* phones: the header scrolls away, so a button brings back the top of the page and search */
+#toTop{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:39;display:flex;align-items:center;gap:6px;
+  min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font-weight:700;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#toTop[hidden]{display:none}
+#bootFail{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px;padding:12px 14px;border:1px solid var(--down);border-radius:11px;background:#2a1215;color:#fecaca;font-size:13px}
 .sopts{display:flex;gap:8px 16px;flex-wrap:wrap}
 .sopts label{display:inline-flex;gap:8px;align-items:center;font-size:13px;min-height:32px;cursor:pointer}
 .sopts input{width:18px;height:18px;accent-color:var(--accent)}
@@ -462,8 +488,8 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     </section>
     <section class="card" id="st-about">
       <div class="ch"><h2>About Pulse</h2></div>
-      <p class="about">Quotes come from CNBC's real-time feed and are checked against Nasdaq. With an Alpaca account connected, Pulse also streams trades from Alpaca (IEX on the free plan, every US exchange on the paid plan) and uses whichever price is newer; each price shows its source. Charts come from CNBC; company data, options, analyst ratings, the economic calendar and the stock list from Nasdaq; filings from the SEC; headlines from Google News, Bing News, Nasdaq, Seeking Alpha and the publishers listed under Market news.</p>
-      <p class="about">Pulse is for information only and is not investment advice. Real orders go only through your own Alpaca account, which you connect in the Trade view.</p>
+      <p class="about" id="abData">Quotes come from CNBC's real-time feed and are checked against Nasdaq. With an Alpaca account connected, Pulse also streams trades from Alpaca (IEX on the free plan, every US exchange on the paid plan) and uses whichever price is newer; each price shows its source. Charts come from CNBC; company data, options, analyst ratings, the economic calendar and the stock list from Nasdaq; filings from the SEC; headlines from Google News, Bing News, Nasdaq, Seeking Alpha and the publishers listed under Market news.</p>
+      <p class="about" id="abTrade">Pulse is for information only and is not investment advice. Real orders go only through your own Alpaca account, which you connect in the Trade view.</p>
       <p class="about" id="acLegal" hidden><a href="/terms" target="_blank" rel="noopener">Terms of Service</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/disclaimer" target="_blank" rel="noopener">Investment disclaimer</a></p>
     </section>
   </div>
@@ -523,6 +549,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
       <div><div class="sub2">Top losers</div><div id="mkLose"></div></div>
       <div><div class="sub2">Most active</div><div id="mkAct"></div></div>
     </div>
+    <p class="note" id="mkLive" hidden></p>
   </section>
 
   <section class="card" id="sec-mnews" data-sec>
@@ -646,14 +673,25 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
   <footer>Quotes: CNBC market data · Fundamentals, options &amp; analyst data: Nasdaq · Headlines: Google News. For information only, not investment advice.</footer>
 </div>
 <div id="toasts" aria-live="polite"></div>
+<button id="toTop" type="button" hidden aria-label="Back to the top and search"><span aria-hidden="true">↑</span> Search</button>
 <script src="paper.js"></script>
-<script src="guide.js"></script>
 <script src="broker.js"></script>
 <script src="portfolio.js"></script>
 <script src="workspace.js"></script>
 
 <script>
+// If Pulse stops while starting (for example on a damaged saved value), say so and offer to reset this browser's
+// saved data, instead of sitting at "Connecting…" with Settings out of reach.
+addEventListener('error', e => {
+  if (window.AP?.started || document.getElementById('bootFail') || !e.message) return;
+  const d = document.createElement('div'); d.id = 'bootFail'; d.setAttribute('role', 'alert');
+  d.innerHTML = '<b>Pulse could not start.</b><span></span><button type="button" class="btn">Reset this browser\'s Pulse data and reload</button>';
+  d.querySelector('span').textContent = ' A saved setting in this browser may be damaged. Resetting clears Pulse\'s settings, practice account and tutorial progress in this browser; a watchlist kept by the app on this computer stays. (' + e.message + ')';
+  d.querySelector('button').onclick = () => { try{ for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && k.startsWith('ap.') && k !== 'ap.__user') localStorage.removeItem(k); } }catch{} location.reload(); };
+  document.body.prepend(d);
+});
 (() => {
+document.documentElement.lang ||= 'en';           // the shared copy's host page sets no language
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ACCT = window.PULSE_USER || null;          // set only on the public website, for the signed-in person
@@ -676,6 +714,10 @@ const AP = window.AP = {onLive: [], onSelect: [], onView: []};   // shared with 
 const SNAP = window.PULSE_SNAPSHOT || null;   // a shared copy carries saved data instead of a live server
 const SYM_OK = /^[A-Z0-9.\-]{1,12}$/;
 const DEFAULTS = ['NVDA','TSLA','AAPL','MSFT','AMZN'];
+// In the shared copy only the saved tickers have data; the others are shown as text with a "live app only" hint.
+const canOpen = sym => !SNAP || !!SNAP.quotes[sym];
+const LIVE_ONLY = 'Live app only: this ticker isn\'t saved in the shared copy';
+AP.canOpen = canOpen; AP.LIVE_ONLY = LIVE_ONLY;
 const RANGES = ['1D','1W','1M','6M','1Y','5Y'];
 // Chart intervals: minutes, or D / W / M for a day, week or month per bar. The first one for each range is the
 // size the data arrives in; the others are built from it (1-minute bars into 5, 15 or 30 minutes or an hour, and so on).
@@ -683,20 +725,29 @@ const IV = {'1m': [1, '1 min', '1-min'], '5m': [5, '5 min', '5-min'], '15m': [15
   '1h': [60, '1 hour', '1-hour'], '1d': ['D', '1 day', 'daily'], '1w': ['W', '1 week', 'weekly'], '1mo': ['M', '1 month', 'monthly']};
 const IV_FOR = {'1D': ['1m', '5m', '15m', '30m', '1h'], '1W': ['5m', '15m', '30m', '1h', '1d'], '1M': ['1d'], '6M': ['1d', '1w'], '1Y': ['1d', '1w'], '5Y': ['1w', '1mo']};
 const ivOf = (range, pick) => (IV_FOR[range] || ['1d']).includes(pick) ? pick : (IV_FOR[range] || ['1d'])[0];
-const oldMode = store.get('ap.mode', 'line');
+// Saved values are checked for type as they are read: a damaged or hand-edited one falls back to its default.
+const isObj = v => v != null && typeof v === 'object' && !Array.isArray(v);
+const saved = (k, d, ok) => { const v = store.get(k, d); return ok(v) ? v : d; };
+const sObj = k => saved(k, {}, isObj), sBool = (k, d) => saved(k, d, v => typeof v === 'boolean'), sStr = (k, d) => saved(k, d, v => typeof v === 'string');
+const keepIf = (o, ok, fix) => { for (const [k, v] of Object.entries(o)) if (!ok(v)) delete o[k]; else if (fix) o[k] = fix(v); return o; };
+const oldMode = sStr('ap.mode', 'line');
 const S = {
-  sym: null, range: store.get('ap.range','1D'), mode: oldMode === 'candle' ? 'candle' : 'line',
-  vol: store.get('ap.vol', oldMode === 'vol'), cmp: false,
-  watch: store.get('ap.watch', DEFAULTS).filter(s => SYM_OK.test(s)), meta: store.get('ap.meta', {}),
+  sym: null, range: sStr('ap.range','1D'), mode: oldMode === 'candle' ? 'candle' : 'line',
+  vol: sBool('ap.vol', oldMode === 'vol'), cmp: false,
+  watch: [...new Set(saved('ap.watch', DEFAULTS, Array.isArray).filter(s => typeof s === 'string' && SYM_OK.test(s)))],
+  meta: keepIf(sObj('ap.meta'), isObj),
   q: {}, bad: new Set(), mk: new Map(), insTry: {}, chart: new Map(), news: new Map(), prof: new Map(), prem: new Map(), ins: new Map(), ev: new Map(),
-  macro: null, ov: Object.assign({m50: true, m200: true, vw: true, ema: false, bb: false}, store.get('ap.ov', {})),
-  lines: store.get('ap.lines', {}), view: null, tool: null, drawing: null, ptr: null,
-  draw: store.get('ap.draw', {}), iv: store.get('ap.iv', {}), vp: store.get('ap.vp', false),
-  rsiP: store.get('ap.rsiP', false), macdP: store.get('ap.macdP', false), ext: store.get('ap.ext', false),
-  collapsed: store.get('ap.collapsed', {}), viewTab: store.get('ap.view', 'stock'), hover: null, err: null,
-  set: Object.assign({startView: 'home', localTime: true, speed: 'live', xcheck: true, notify: true, earnRemind: true, paperStart: 100000, confirmOrders: false}, store.get('ap.settings', {}))
+  macro: null, ov: Object.assign({m50: true, m200: true, vw: true, ema: false, bb: false}, keepIf(sObj('ap.ov'), v => typeof v === 'boolean')),
+  lines: keepIf(sObj('ap.lines'), Array.isArray, v => v.filter(Number.isFinite)), view: null, tool: null, drawing: null, ptr: null,
+  draw: keepIf(sObj('ap.draw'), Array.isArray, v => v.filter(isObj)), iv: keepIf(sObj('ap.iv'), v => typeof v === 'string'), vp: sBool('ap.vp', false),
+  rsiP: sBool('ap.rsiP', false), macdP: sBool('ap.macdP', false), ext: sBool('ap.ext', false),
+  collapsed: sObj('ap.collapsed'), viewTab: sStr('ap.view', 'stock'), hover: null, err: null,
+  set: Object.assign({startView: 'home', localTime: true, speed: 'live', xcheck: true, notify: true, earnRemind: true, paperStart: 100000, confirmOrders: false}, sObj('ap.settings'))
 };
 if (!RANGES.includes(S.range)) S.range = '1D';
+if (!['live', 'normal', 'saver'].includes(S.set.speed)) S.set.speed = 'live';
+if (typeof S.set.startView !== 'string') S.set.startView = 'home';
+if (!(S.set.paperStart >= 1000 && S.set.paperStart <= 1e8)) S.set.paperStart = 100000;
 
 /* ---------- formatting ---------- */
 const money = n => n == null ? '—' : n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -719,11 +770,21 @@ const fLTz = new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',ti
 const SAME_TZ = fT.format(new Date()) === fLT.format(new Date());
 // "8:30 AM ET (5:30 AM PST)": Eastern time, plus the viewer's own time when it differs.
 const both = d => fT.format(d) + ' ET' + (SAME_TZ || S.set.localTime === false ? '' : ` (${fLTz.format(d)})`);
-function etDate(y, mo, d, h, mi){            // a wall-clock time in New York as a real instant
-  const t = Date.UTC(y, mo - 1, d, h + 5, mi || 0);
-  return new Date(t + (h - +fH.format(t)) * 3600000);
+// New York's wall clock for an instant, read with formatToParts (no re-parsing of a formatted date string).
+const fParts = new Intl.DateTimeFormat('en-US', {timeZone: NY, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'});
+function etParts(t = Date.now()){
+  const o = {}; for (const p of fParts.formatToParts(t)) if (p.type !== 'literal') o[p.type] = +p.value;
+  return {y: o.year, mo: o.month, d: o.day, h: o.hour % 24, mi: o.minute, s: o.second};
 }
-const ago = t => { if(!t) return ''; const m = Math.max(0, Math.round((Date.now()-t)/60000));
+const etOffset = t => { const p = etParts(t); return Math.round((Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s) - t) / 60000); };   // minutes, −300 or −240
+function etDate(y, mo, d, h, mi){            // a wall-clock time in New York as a real instant
+  const wall = Date.UTC(y, mo - 1, d, h, mi || 0);
+  let t = wall - etOffset(wall) * 60000;
+  const o2 = etOffset(t); if (wall - o2 * 60000 !== t) t = wall - o2 * 60000;   // next to a clock change
+  return new Date(t);
+}
+const etMinsNow = () => { const p = etParts(); return p.h * 60 + p.mi; };
+const ago = (t, now) => { if(!t) return ''; const m = Math.max(0, Math.round(((now || Date.now())-t)/60000));
   return m < 1 ? 'just now' : m < 60 ? m+'m ago' : m < 1440 ? Math.round(m/60)+'h ago' : Math.round(m/1440)+'d ago'; };
 const vol = v => v == null ? '—' : v >= 1e9 ? (v/1e9).toFixed(2)+'B' : v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(1)+'K' : String(v);
 function mdy(s){ const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(s||''); return m ? new Date(+m[3], +m[1]-1, +m[2], 12) : null; }
@@ -766,7 +827,7 @@ function session(iso){
 // The feed keeps saying "post-market" overnight, on weekends and holidays; only trust it during those hours.
 function mkt(q){
   if (!q) return null;
-  const et = etNow(), day = session(etISO.format(new Date())), mins = et.getHours() * 60 + et.getMinutes();
+  const day = session(etISO.format(new Date())), mins = etMinsNow();
   if (q.status === 'REG_MKT') return 'open';
   if (q.status === 'PRE_MKT' && day.open && mins >= 240 && mins < 570) return 'pre';
   if (q.status === 'POST_MKT' && day.open && mins >= day.end && mins < day.extEnd) return 'post';
@@ -808,13 +869,26 @@ function snapSearch(raw){
 }
 function snapDirName(sym){ const r = (snapDir || []).find(x => x[0] === sym); return r ? `${r[1]} (${r[2]})` : ''; }
 // The shared copy keeps each ticker's saved data in its own file and loads it when the ticker is opened.
+// A split snapshot keeps each saved ticker's data in files beside the page, fetched on first use. Split mode 2 has
+// one file per chart range and one for Research and Trade (company, options), so a mini chart or a hovered chip
+// fetches one small file; mode 1 has one file per ticker.
 const snapFiles = new Map();
-function snapNeed(url){
-  if (new URL(url, 'http://x').pathname === '/api/search') return snapDirLoad();
-  const sym = new URL(url, 'http://x').searchParams.get('symbol');
+function snapFile(u){
+  const sym = u.searchParams.get('symbol'), p = u.pathname;
   if (!SNAP.split || !sym || !SNAP.quotes[sym]) return null;
-  if (!snapFiles.has(sym)) snapFiles.set(sym, fetch('snap/' + encodeURIComponent(sym) + '.json').then(r => r.json()).then(j => { Object.assign(SNAP.data, j.data); }).catch(() => { snapFiles.delete(sym); }));
-  return snapFiles.get(sym);
+  if (SNAP.split === 2){
+    if (p === '/api/chart') return sym + '.' + u.searchParams.get('range');
+    if (p === '/api/company' || p === '/api/options') return sym + '.more';
+  }
+  return sym;
+}
+function snapNeed(url){
+  const u = new URL(url, 'http://x');
+  if (u.pathname === '/api/search') return snapDirLoad();
+  const f = snapFile(u); if (!f) return null;
+  if (!snapFiles.has(f)) snapFiles.set(f, fetch('snap/' + encodeURIComponent(f) + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => { Object.assign(SNAP.data, j.data); }).catch(() => { snapFiles.delete(f); }));
+  return snapFiles.get(f);
 }
 async function getJSON(url, signal){
   if (SNAP){ await snapNeed(url); return snapGet(url); }
@@ -823,7 +897,7 @@ async function getJSON(url, signal){
   if (!r.ok || !j) throw new Error((j && j.error) || 'Request failed');
   return j;
 }
-let pollTimer = null, polling = false, es = null, esKey = '';
+let pollTimer = null, polling = false, es = null, esKey = '', esFails = 0, esRetryAt = 0, esOff = false;
 let mcLive = [];                                  // stocks shown in the side-by-side charts
 const quoteSyms = () => [...new Set([...S.watch, S.sym, ...paperSyms(), ...mcLive])].filter(Boolean);
 function applyQuotes(r){
@@ -838,17 +912,27 @@ function applyQuotes(r){
   checkAlerts(); renderLive();
 }
 // The app pushes new quotes to the page about every 2 seconds while the market is open (Server-Sent Events).
+// When the server refuses the stream (the browser gives up on it), the page polls instead and tries the stream again
+// after 1, 2, 4 ... up to 10 minutes; a 404 (an app without streaming) stops it for good.
 function syncStream(){
-  if (SNAP || !window.EventSource || document.hidden || S.set.speed !== 'live'){ if (es){ es.close(); es = null; } return false; }
+  if (SNAP || esOff || !window.EventSource || document.hidden || S.set.speed !== 'live'){ if (es){ es.close(); es = null; } return false; }
   const key = quoteSyms().join(',');
   if (es && esKey === key && es.readyState !== 2) return true;
+  if (es && es.readyState === 2 && esKey === key && Date.now() < esRetryAt) return false;
   if (es) es.close();
   esKey = key;
-  es = new EventSource('/api/stream?symbols=' + encodeURIComponent(key));
+  const url = '/api/stream?symbols=' + encodeURIComponent(key), me = es = new EventSource(url);
   S.stream = 'connecting';
-  es.onopen = () => { S.stream = 'open'; renderFresh(); };
-  es.onerror = () => { S.stream = es && es.readyState === 2 ? 'closed' : 'retry'; renderFresh(); };   // the browser retries by itself
-  es.onmessage = e => { try{ S.stream = 'open'; applyQuotes(JSON.parse(e.data)); }catch{} };
+  me.onopen = () => { esFails = 0; S.stream = 'open'; renderFresh(); };
+  me.onerror = () => {
+    if (me !== es) return;
+    if (me.readyState !== 2){ S.stream = 'retry'; return renderFresh(); }        // the browser retries by itself
+    S.stream = 'closed'; esFails++; esRetryAt = Date.now() + Math.min(600000, 60000 * 2 ** (esFails - 1));
+    const ac = new AbortController();
+    fetch(url, {signal: ac.signal}).then(r => { ac.abort(); if (r.status === 404){ esOff = true; me.close(); } }).catch(() => {});
+    renderFresh();
+  };
+  me.onmessage = e => { try{ S.stream = 'open'; applyQuotes(JSON.parse(e.data)); }catch{} };
   return true;
 }
 async function pollQuotes(){
@@ -864,8 +948,12 @@ document.addEventListener('visibilitychange', () => {
   if (SNAP) return;
   if (document.hidden){ if (es){ es.close(); es = null; } } else pollQuotes();
 });
+// Repeating timers run only for the view that shows their data, and three times less often on the Saver setting.
+const lastRun = {};
+const due = (k, ms) => { const now = Date.now(), m = S.set.speed === 'saver' ? ms * 3 : ms; if (now - (lastRun[k] || 0) < m - 500) return false; lastRun[k] = now; return true; };
+AP.due = due;
 setInterval(() => {                          // watchdog: if pushed updates stop arriving, fetch directly
-  if (SNAP || document.hidden) return;
+  if (SNAP || document.hidden || !due('watchdog', 1000)) return;
   const m = mkt(S.q[S.sym]), limit = S.set.speed === 'saver' ? (m === 'closed' ? 150000 : 45000) : m === 'open' ? 12000 : m === 'closed' ? 75000 : 25000;
   if (!S.tick || Date.now() - S.tick > limit) pollQuotes();
   renderFresh();
@@ -902,14 +990,16 @@ function feedPill(){
   else if (f.streaming){ c = 'live'; t = f.name; }
   else { c = 'poll'; t = 'CNBC · polled'; }
   el.className = 'pill ' + c;
-  setH(el.querySelector('span'), `<span class="wd">${esc(t)}</span>${c === 'down' ? '' : ''}`);
+  setH(el.querySelector('span'), `<span class="wd">${esc(t)}</span>`);
   el.title = (f.streaming ? `Streaming from ${f.name}: ${f.coverage}. ` : 'Polling CNBC every few seconds. ') + (f.error && !window.PULSE_USER ? f.error : '');
   el.setAttribute('aria-label', 'Price feed: ' + t);
 }
 function renderFeedHealth(){
   const box = $('#feedHealth'); if (!box) return;
+  if (SNAP) return setH(box, `<div><b>Data</b>A snapshot saved ${esc(fDY.format(SNAP.savedAt))}, ${esc(both(new Date(SNAP.savedAt)))} (${esc(ago(SNAP.savedAt))}), for ${esc(Object.keys(SNAP.quotes).join(', '))}</div>
+    <div><b>Live prices</b>Not in this shared copy. Pulse's live app on your computer streams prices and checks them against Nasdaq.</div>`);
   const f = S.feed || {}, q = S.q[S.sym], tr = q ? trust(q) : null, own = !window.PULSE_USER;
-  const conn = SNAP ? 'Saved snapshot, no live connection' : S.set.speed !== 'live' ? `Asking every ${S.set.speed === 'saver' ? 30 : 5} seconds` : ({open: 'Connected', retry: 'Disconnected, reconnecting', connecting: 'Connecting', closed: 'Closed'})[S.stream] || 'Not connected';
+  const conn = S.set.speed !== 'live' ? `Asking every ${S.set.speed === 'saver' ? 30 : 5} seconds` : ({open: 'Connected', retry: 'Disconnected, reconnecting', connecting: 'Connecting', closed: 'Closed'})[S.stream] || 'Not connected';
   const stream = !own ? 'Not available on the website' : f.streaming ? `Streaming · ${f.symbols} of ${f.cap} stocks · ${f.coverage}`
     : f.state === 'off' && !f.error ? 'Turned off (data_feed is "off")' : f.state === 'idle' ? 'Ready, waiting for a page' : f.state === 'connecting' ? 'Connecting…' : (f.error || 'Not connected');
   setH(box, `<div><b>Page connection</b>${esc(conn)}${S.tick ? ` · last update ${secsAgo(S.tick)}` : ''}</div>
@@ -944,25 +1034,36 @@ async function loadCheck(){
   try{ const x = await getJSON('/api/check?symbol=' + encodeURIComponent(sym)); x._rx = Date.now(); S.xc[sym] = x; if (sym === S.sym) renderFresh(); }catch{}
 }
 let checkTimer = 0;
-function scheduleCheck(){ clearTimeout(checkTimer); if (!S.set.xcheck){ renderFresh(); return; } loadCheck(); const m = mkt(S.q[S.sym]); checkTimer = setTimeout(scheduleCheck, m === 'closed' ? 60000 : 15000); }
+function scheduleCheck(){ clearTimeout(checkTimer); if (!S.set.xcheck){ renderFresh(); return; }
+  if (S.viewTab === 'stock' || S.viewTab === 'trade') loadCheck();      // the check shows on Stock and fills paper orders on Trade
+  const m = mkt(S.q[S.sym]); checkTimer = setTimeout(scheduleCheck, (m === 'closed' ? 60000 : 15000) * (S.set.speed === 'saver' ? 3 : 1)); }
 
 const inflight = new Map();
-function cached(map, key, ttl, url){
+function cached(map, key, ttl, url, fix){
   const hit = map.get(key);
   if (hit && Date.now() - hit.t < ttl) return Promise.resolve(hit.data);
   if (inflight.has(url)) return inflight.get(url);
-  const p = getJSON(url).then(data => { map.set(key, {t: Date.now(), data}); return data; }).finally(() => inflight.delete(url));
+  const p = getJSON(url).then(data => { if (fix) fix(data); map.set(key, {t: Date.now(), data}); return data; }).finally(() => inflight.delete(url));
   inflight.set(url, p); return p;
 }
+// 1W data sends each day's 50- and 200-day averages once, as [first bar's time, 50-day, 200-day]; put them on that day's bars.
+function withAvg(d){
+  const a = d?.avgDays; if (!Array.isArray(a) || !d.bars) return d;
+  let i = -1;
+  for (const b of d.bars){ while (i + 1 < a.length && a[i + 1][0] <= b.t) i++;
+    if (i >= 0){ if (a[i][1] != null) b.m50 = a[i][1]; if (a[i][2] != null) b.m200 = a[i][2]; } }
+  delete d.avgDays; return d;
+}
 const chartTTL = r => (r === '1D' ? 20e3 : r === '1W' ? 60e3 : 300e3);
-const fetchChart = (sym, range) => cached(S.chart, sym+'|'+range, chartTTL(range), `/api/chart?symbol=${encodeURIComponent(sym)}&range=${range}`);
+const fetchChart = (sym, range) => cached(S.chart, sym+'|'+range, chartTTL(range), `/api/chart?symbol=${encodeURIComponent(sym)}&range=${range}`, withAvg);
 const fetchNews = sym => cached(S.news, sym, 300e3, '/api/news?symbol=' + encodeURIComponent(sym));
 const fetchProf = sym => cached(S.prof, sym, 3600e3, '/api/profile?symbol=' + encodeURIComponent(sym));
 const fetchIns = sym => cached(S.ins, sym, 90e3, '/api/insight?symbol=' + encodeURIComponent(sym));
 const fetchEv = sym => cached(S.ev, sym, 6 * 3600e3, '/api/events?symbol=' + encodeURIComponent(sym));
 const fetchMarket = () => cached(S.mk, 'm', 55e3, '/api/market');
 const fetchPrem = sym => cached(S.prem, sym, 300e3, '/api/premium?symbol=' + encodeURIComponent(sym));
-const prefetch = sym => { if (SYM_OK.test(sym) && sym !== S.sym){ fetchChart(sym, S.range).catch(()=>{}); fetchNews(sym).catch(()=>{}); fetchProf(sym).catch(()=>{}); fetchPrem(sym).catch(()=>{}); } };
+// Pointing at a ticker loads only its chart, and only once the pointer has rested on it (see the hover listener).
+const prefetch = sym => { if (SYM_OK.test(sym) && sym !== S.sym && (!SNAP || SNAP.quotes[sym])) fetchChart(sym, S.range).catch(()=>{}); };
 
 const CMP_COL = ['#fbbf24', '#a78bfa', '#38bdf8', '#f472b6', '#34d399'];
 function cmpSyms(){
@@ -972,9 +1073,9 @@ function cmpSyms(){
 }
 function loadChart(){
   const sym = S.sym, range = S.range;
-  draw();
-  fetchChart(sym, range).then(() => { if (sym === S.sym && range === S.range){ S.chartErr = null; draw(); } })
-    .catch(() => { if (sym === S.sym && range === S.range && !S.chart.get(sym+'|'+range)){ S.chartErr = 'Chart data unavailable for ' + sym; draw(); } });
+  scheduleDraw();
+  fetchChart(sym, range).then(() => { if (sym === S.sym && range === S.range){ S.chartErr = null; scheduleDraw(); } })
+    .catch(() => { if (sym === S.sym && range === S.range && !S.chart.get(sym+'|'+range)){ S.chartErr = 'Chart data unavailable for ' + sym; scheduleDraw(); } });
   fetchEv(sym).then(() => { if (sym === S.sym) scheduleDraw(); }).catch(()=>{});
   if (S.cmp && !SNAP) cmpSyms().forEach(s => fetchChart(s, range).then(scheduleDraw).catch(()=>{}));
 }
@@ -994,7 +1095,7 @@ function loadInsight(){
 function loadMacro(){
   getJSON('/api/macro').then(m => { S.macro = m; renderMacro(); }).catch(() => { S.macro = {events: null}; renderMacro(); });
 }
-setInterval(() => { if (!SNAP && !document.hidden && S.sym) loadInsight(); }, 120000);
+setInterval(() => { if (!SNAP && !document.hidden && S.sym && ['stock', 'research'].includes(S.viewTab) && due('insight', 120000)) loadInsight(); }, 120000);
 
 /* ---------- saved watchlist (kept on this computer by the app, so every browser here shares it) ---------- */
 let saveTimer = 0;
@@ -1054,7 +1155,7 @@ async function loadServerAlerts(){
     renderStrip();
     if (S.viewTab === 'settings') renderAlertSettings();
   }catch{ /* an older server, or offline: the page checks alerts itself meanwhile */ }
-  if (!document.hidden) alTimer = setTimeout(loadServerAlerts, 15000);
+  if (!document.hidden) alTimer = setTimeout(loadServerAlerts, S.set.speed === 'saver' ? 45000 : 15000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !SNAP) loadServerAlerts(); });
 async function postAlerts(path, body){
@@ -1128,9 +1229,11 @@ function checkAlerts(){
 function select(sym){
   sym = String(sym).trim().toUpperCase();
   if (!SYM_OK.test(sym) || sym === S.sym) return;
+  const first = !S.sym;
   S.sym = sym; S.hover = null; S.chartErr = null; S.view = null; S.drawing = null;
   store.set('ap.sym', sym);
-  try{ history.replaceState(null, '', '#' + sym); }catch{}
+  // Each stock change is a history entry, so Back returns to the previous stock instead of leaving Pulse.
+  try{ if (location.hash.slice(1).toUpperCase() !== sym) history[first ? 'replaceState' : 'pushState'](null, '', '#' + sym); }catch{}
   renderLive(); renderTabs(); loadChart(); loadSide(); scheduleCheck();
   if (!S.q[sym]) pollQuotes();
 }
@@ -1297,10 +1400,17 @@ function themes(items){
   }
   return [...groups].sort((a, b) => (a[0] === 'Other stories') - (b[0] === 'Other stories') || b[1].length - a[1].length);
 }
+// What's moving it, in three blocks: the headlines (links, rewritten only when the news changes), the numbers behind
+// the move and the analyst ratings. A price update rewrites only what it changes, so focus on a link survives it.
+function whyParts(box){
+  if (!box.querySelector(':scope > .wy-news')){ box.innerHTML = '<div class="wy-news"></div><div class="wy-facts"></div><div class="wy-sent"></div>'; box._h = null; }
+  return [...box.children];
+}
 function renderWhy(){
   const sym = S.sym, q = S.q[sym], p = S.prof.get(sym)?.data, n = S.news.get(sym)?.data;
   const box = $('#why');
   if (!q) return setH(box, `<div class="none">${S.bad.has(sym) ? 'No data.' : 'Loading…'}</div>`);
+  const [newsEl, factsEl, sentEl] = whyParts(box);
   const facts = [];
   facts.push(q.change ? `${esc(sym)} is ${q.change > 0 ? 'up' : 'down'} ${Math.abs(q.changePct).toFixed(2)}% today (${signed(q.change)}) at ${usd(q.price)}, against a previous close of ${usd(q.prevClose)}.` : `${esc(sym)} is unchanged today at ${usd(q.price)}.`);
   const iv = S.ins.get(sym)?.data?.volume;
@@ -1311,10 +1421,11 @@ function renderWhy(){
   const ed = q.earnings && mdy(q.earnings.date), en = ed ? daysUntil(ed) : null;
   if (en != null && en >= 0 && en <= 14) facts.push(`Earnings are due ${en === 0 ? 'today' : 'in ' + en + ' day' + (en === 1 ? '' : 's')} (${esc(fD.format(ed))}).`);
   const th = n?.items?.length ? (n._th || (n._th = themes(n.items))) : [];
-  let html = th.length ? `<div class="sub2">What the last two days of headlines are about · ${n.items.length} stories</div>` + th.map(([name, list], i) =>
-    `<div class="theme"><h3>${esc(name)} <em>${list.length} stor${list.length === 1 ? 'y' : 'ies'}</em>${i === 0 && name !== 'Other stories' ? '<span class="muted" style="font-size:11.5px;font-weight:500">most covered</span>' : ''}</h3>${list.slice(0, 3).map(it => `<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.title)} <span>· ${esc(it.source)} · ${ago(it.time)}</span></a>`).join('')}</div>`).join('') +
-    `<p class="note" style="margin:0 0 16px">Stories are grouped by phrases in their headlines, so some will be misfiled. Heavy coverage of a theme is context, not a confirmed cause of the move.</p>` : '';
-  html += `<div class="sub2">The numbers behind today's move</div>` + facts.map(f => `<div class="fact"><span>${f}</span></div>`).join('');
+  setH(newsEl, th.length ? `<div class="sub2">What the last two days of headlines are about · ${n.items.length} stories</div>` + th.map(([name, list], i) =>
+    `<div class="theme"><h3>${esc(name)} <em>${list.length} stor${list.length === 1 ? 'y' : 'ies'}</em>${i === 0 && name !== 'Other stories' ? '<span class="muted" style="font-size:11.5px;font-weight:500">most covered</span>' : ''}</h3>${list.slice(0, 3).map(it => extLink(it.link, `${esc(it.title)} <span>· ${esc(it.source)} · ${ago(it.time, S.news.get(sym)?.t)}</span>`)).join('')}</div>`).join('') +
+    `<p class="note" style="margin:0 0 16px">Stories are grouped by phrases in their headlines, so some will be misfiled. Heavy coverage of a theme is context, not a confirmed cause of the move.</p>` : '');
+  setH(factsEl, `<div class="sub2">The numbers behind today's move</div>` + facts.map(f => `<div class="fact"><span>${f}</span></div>`).join(''));
+  let html = '';
   const a = p?.analysts, tot = a ? a.buy + a.hold + a.sell : 0;
   if (tot > 0){
     // Coloured by Buy minus Sell: 40% Buy with the rest mostly Hold is a lukewarm view, not a negative one.
@@ -1322,9 +1433,13 @@ function renderWhy(){
     html += `<div class="sent"><div class="top"><span>Analyst ratings (${tot} analysts): ${a.buy} Buy · ${a.hold} Hold · ${a.sell} Sell${a.target ? ` · avg target ${usd(a.target)} (${pct(upside)})` : ''}</span><b class="${net > 0 ? 'up' : net < 0 ? 'down' : ''}">${bp}% Buy</b></div>
       <div class="meter"><i style="width:${a.buy/tot*100}%;background:var(--up)"></i><i style="width:${a.hold/tot*100}%;background:#64748b"></i><i style="width:${a.sell/tot*100}%;background:var(--down)"></i></div></div>`;
   }
-  setH(box, html);
+  setH(sentEl, html);
 }
-const newsLink = i => `<a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer"><div class="m"><span>${esc(i.source)}</span><span>${ago(i.time)}</span></div><b>${esc(i.title)}</b></a>`;
+// Links from feeds go into the page only as http or https, so a bad item can't carry a javascript: link.
+const safeUrl = u => { try{ const x = new URL(String(u || ''), location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; }catch{ return ''; } };
+const extLink = (u, inner, c) => { const h = safeUrl(u), k = c ? ` class="${c}"` : '';
+  return h ? `<a${k} href="${esc(h)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<span${k}>${inner}</span>`; };
+const newsLink = (i, now) => extLink(i.link, `<div class="m"><span>${esc(i.source)}</span><span>${ago(i.time, now)}</span></div><b>${esc(i.title)}</b>`, 'nl');
 const FILTER = {news: 'All', mnews: 'All'}, MORE = {news: false, mnews: false};
 // Shared by the stock's news and Market news: a summary of the feeds checked, publisher filters and the list.
 function renderFeed(kind, d, feedsEl, chipsEl, box, emptyText){
@@ -1337,7 +1452,7 @@ function renderFeed(kind, d, feedsEl, chipsEl, box, emptyText){
   feedsEl.innerHTML = feeds.length ? `${items.length} stories from ${pubs.length} publishers, collected from ${feeds.map(f => f.ok ? `<b>${esc(f.name)}</b>` : `<s title="Did not answer this time">${esc(f.name)} (unavailable)</s>`).join(', ')}.` : '';
   chipsEl.innerHTML = items.length ? [['All', items.length], ...pubs].map(([p, c]) => `<button data-feed="${kind}" data-pub="${esc(p)}" class="${p === FILTER[kind] ? 'on' : ''}">${esc(p)} <span class="num">${c}</span></button>`).join('') : '';
   const list = FILTER[kind] === 'All' ? items : items.filter(i => i.source === FILTER[kind]), n = MORE[kind] ? 80 : 10;
-  box.innerHTML = list.length ? list.slice(0, n).map(newsLink).join('') + (list.length > n ? `<button class="more" data-more="${kind}">Show ${Math.min(list.length, 80) - n} more</button>` : '')
+  box.innerHTML = list.length ? list.slice(0, n).map(i => newsLink(i)).join('') + (list.length > n ? `<button class="more" data-more="${kind}">Show ${Math.min(list.length, 80) - n} more</button>` : '')
     : `<div class="none">${d.failed ? 'Could not load headlines right now.' : emptyText}</div>`;
 }
 function renderNews(){
@@ -1345,13 +1460,13 @@ function renderNews(){
   setText($('#newsFor'), sym + ' · last two days');
   renderFeed('news', n, $('#newsFeeds'), $('#newsChips'), box, 'No headlines in the last two days for ' + esc(sym) + '.');
   if (n?.filings?.length) box.insertAdjacentHTML('beforeend', `<div class="sub2" style="margin-top:16px">SEC filings · last 30 days</div>` + n.filings.map(f =>
-    `<a class="filing" href="${esc(f.link)}" target="_blank" rel="noopener noreferrer"><span class="form">${esc(f.form)}</span><b>${esc(f.title)}</b><span class="t">${esc(fLocalD.format(f.time))}</span></a>`).join('') +
+    extLink(f.link, `<span class="form">${esc(f.form)}</span><b>${esc(f.title)}</b><span class="t">${esc(fLocalD.format(f.time))}</span>`, 'filing')).join('') +
     '<p class="note">Filings open on sec.gov, the official source. Companies must file an 8-K within four business days of a major event.</p>');
 }
-let mnData = null;
+let mnData = null, mnAt = 0;
 function renderMarketNews(){ renderFeed('mnews', mnData, $('#mnFeeds'), $('#mnChips'), $('#mnews'), 'No market headlines right now.'); }
 async function loadMarketNews(){
-  try{ mnData = await getJSON('/api/marketnews'); }catch{ if (!mnData) mnData = {items: [], failed: true}; }
+  try{ mnData = await getJSON('/api/marketnews'); mnAt = Date.now(); }catch{ if (!mnData) mnData = {items: [], failed: true}; }
   renderMarketNews();
 }
 setInterval(() => { if (!SNAP && !document.hidden && S.viewTab === 'markets') loadMarketNews(); }, 300000);
@@ -1420,7 +1535,7 @@ function renderInsight(){
   /* outlook scorecard */
   const o = d.outlook, t = d.track, num1 = n => (Math.abs(n) % 1 ? Math.abs(n).toFixed(1) : String(Math.abs(n)));
   const pos = o.signals.filter(s => s.vote > 0).length, neg = o.signals.filter(s => s.vote < 0).length;
-  let h = `<div class="orow"><span class="read ${o.read}">${o.read}</span><b class="num">Score ${sgn(o.score)}${num1(o.score)} of a possible ±${num1(o.max)}</b>
+  let h = `<div class="orow"><span class="read ${esc(o.read)}">${esc(o.read)}</span><b class="num">Score ${sgn(o.score)}${num1(o.score)} of a possible ±${num1(o.max)}</b>
     <span class="muted">${o.signals.length} signals: ${pos} positive, ${neg} negative, ${o.signals.length - pos - neg} neutral. Bullish at +${num1(o.cut)} or more, bearish at −${num1(o.cut)} or less. Long-term trend signals count double; one day's volume counts half.</span></div>
     <div class="sigs">${o.signals.map(s => `<div class="sig"><span class="vote num ${cls(s.vote)}" title="Weight ${s.weight}">${s.vote ? sgn(s.vote) + num1(s.weight) : '0'}</span><div><b>${esc(s.name)}</b><span class="d num">${esc(s.detail)}</span></div></div>`).join('')}</div>`;
   if (t){
@@ -1441,9 +1556,12 @@ function renderInsight(){
 
   /* relative strength */
   const me = d.relative.find(r => r.kind === 'self');
-  const row = r => `<tr class="${r.kind === 'self' ? 'self' : ''}" ${r.kind === 'self' ? '' : `data-sym="${esc(r.symbol)}"`}><td>${esc(r.symbol)}<span class="k">${esc(r.name)}</span></td><td>${pp(r.today)}</td><td>${pp(r.w1)}</td><td>${pp(r.m1)}</td><td>${pp(r.m3)}</td><td>${r.kind === 'self' || r.m1 == null || me.m1 == null ? '' : pp(me.m1 - r.m1).replace('%', ' pts')}</td></tr>`;
+  // how far ahead (lead) or behind (lag) this stock is over the month, in percentage points
+  const gap = r => { const g = me.m1 - r.m1; return `<span class="${cls(g)}">${g >= 0 ? 'leads' : 'lags'} by ${Math.abs(g).toFixed(2)} pts</span>`; };
+  const link = r => r.kind === 'self' ? '' : canOpen(r.symbol) ? `data-sym="${esc(r.symbol)}"` : `class="nolink" title="${esc(LIVE_ONLY)}"`;
+  const row = r => `<tr class="${r.kind === 'self' ? 'self' : ''}" ${link(r)}><td>${esc(r.symbol)}<span class="k">${esc(r.name)}</span>${r.kind !== 'self' && !canOpen(r.symbol) ? '<span class="lo">Live app only</span>' : ''}</td><td>${pp(r.today)}</td><td>${pp(r.w1)}</td><td>${pp(r.m1)}</td><td>${pp(r.m3)}</td><td>${r.kind === 'self' || r.m1 == null || me.m1 == null ? '' : gap(r)}</td></tr>`;
   const grp = (k, label) => { const rows = d.relative.filter(r => r.kind === k); return rows.length ? `<tr class="grp"><td colspan="6">${label}</td></tr>` + rows.map(row).join('') : ''; };
-  $('#rel').innerHTML = `<table class="rs num"><tr><th></th><th>Today</th><th>5 days</th><th>1 month</th><th>3 months</th><th>${esc(sym)} lead, 1 month</th></tr>${row(me)}${grp('sector', 'Sector')}${grp('market', 'Market')}${grp('peer', 'Largest peers in ' + esc(S.prof.get(sym)?.data?.industry || 'its industry'))}</table>`;
+  $('#rel').innerHTML = `<table class="rs num"><tr><th></th><th>Today</th><th>5 days</th><th>1 month</th><th>3 months</th><th>${esc(sym)} vs each, 1 month</th></tr>${row(me)}${grp('sector', 'Sector')}${grp('market', 'Market')}${grp('peer', 'Largest peers in ' + esc(S.prof.get(sym)?.data?.industry || 'its industry'))}</table>`;
 
   /* trend, momentum, volume */
   const x = d.tech, v = d.volume, away = (a, b) => b ? pct((a / b - 1) * 100) : '—';
@@ -1459,8 +1577,8 @@ function renderInsight(){
 
   /* forward-looking events */
   const e = d.events, out = [];
-  if (e.implied){ const i = e.implied;
-    out.push(`<div class="ev hot"><div><b>Options-implied move: about ±${i.pct.toFixed(1)}% (±${usd(i.straddle)})</b><span>Cost of the ${usd(i.strike)} call and put expiring in ${i.days} day${i.days === 1 ? '' : 's'}${i.coversEarnings ? ', the first expiry after the earnings report' : ''}. It is the size of move the options market is pricing, not a direction.</span></div><span class="date">${esc(fLocalD.format(isoDay(i.expiry)))}</span></div>`); }
+  if (e.implied){ const i = e.implied, dd = i.expiry ? daysUntil(isoDay(i.expiry)) : i.days;
+    out.push(`<div class="ev hot"><div><b>Options-implied move: about ±${i.pct.toFixed(1)}% (±${usd(i.straddle)})</b><span>Cost of the ${usd(i.strike)} call and put ${dd > 0 ? `expiring in ${dd} day${dd === 1 ? '' : 's'}` : dd === 0 ? 'expiring today' : 'that have expired'}${i.coversEarnings ? ', the first expiry after the earnings report' : ''}. It is the size of move the options market is pricing, not a direction.</span></div><span class="date">${esc(fLocalD.format(isoDay(i.expiry)))}</span></div>`); }
   if (e.estimates){ const s = e.estimates;
     out.push(`<div class="ev"><div><b>Consensus earnings estimate: ${usd(s.eps)} per share</b><span>Range ${usd(s.low)} to ${usd(s.high)} from ${s.count} analysts. In the last 4 weeks ${s.up} raised and ${s.down} cut.</span></div><span class="date">Quarter ending ${esc(s.quarter)}</span></div>`); }
   if (e.target && e.target.now){ const g = e.target;
@@ -1536,14 +1654,39 @@ function groupBars(bars, keyOf){
   if (cur) out.push(cur);
   return out;
 }
+const isoOf = d => d ? d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) : null;      // YYYYMMDD to YYYY-MM-DD
+// The quote's trading day, YYYY-MM-DD (the feed's time carries its own Eastern offset).
+const quoteDay = q => /^\d{4}-\d\d-\d\d/.test(q?.time || '') ? q.time.slice(0, 10) : null;
+// The close a range's change is measured from: the close before the range starts (the server sends it as base), so
+// the change is the same on every interval. On 1D showing the quote's own session, the previous close the header uses.
+function rangeBase(data, lq){
+  const b = data.bars, b0 = b[0];
+  if (data.range === '1D' && lq?.prevClose != null && quoteDay(lq) === etISO.format(b[b.length - 1].t)) return lq.prevClose;
+  if (data.base != null) return data.base;
+  if (data.warm?.length) return data.warm[data.warm.length - 1];
+  return b0.o ?? b0.c;
+}
+// The move a chart shows, for the main chart and the side-by-side ones alike: from the close before the range (or
+// before the zoomed-in window) to the last bar. On 1D ending at the quote's price it is the header's own change.
+function chartMove(data, lq, prep, off, n){
+  const P = prep.bars, last = P[off + n - 1].c, whole = !off && n === P.length;
+  const base = off > 0 ? P[off - 1].c : rangeBase(data, lq);
+  if (whole && data.range === '1D' && prep.edge && base === lq?.prevClose && lq.change != null && lq.changePct != null)
+    return {base, change: lq.change, pct: lq.changePct};
+  return {base, change: last - base, pct: (last / base - 1) * 100};
+}
 // The bars to draw: regular session only on 1D and 1W unless Extended hours is on (falling back to everything
 // before the open, when there is no regular session yet), the live quote at the right edge, combined into the chosen
 // interval, indicators computed. Intraday intervals line up with the 9:30 AM ET open (9:30, 10:30, ... for 1 hour),
 // weeks start on Monday and months are calendar months.
 function prepBars(data, lq, iv){
-  const live = lq?.status === 'REG_MKT' && lq.price != null ? lq.price : null, intra = data.intraday;
+  const intra = data.intraday, nb = data.bars.length, qd = quoteDay(lq);
+  // The right edge: during the session, the live price. After it, the official close (the feed's price once the
+  // session is over) replaces the last regular-session bar of the quote's day, which otherwise ends at the 3:59 PM bar.
+  const lastDay = !nb ? null : intra ? etISO.format(data.bars[nb - 1].t) : isoOf(data.bars[nb - 1].d);
+  const pin = lq?.price == null ? null : lq.status === 'REG_MKT' ? 'live' : qd && qd === lastDay ? 'close' : null;
   const native = !iv || iv === (IV_FOR[data.range] || [])[0];
-  const key = live + '|' + (intra ? !!S.ext : '') + '|' + (native ? '' : iv);
+  const key = (pin ? pin + lq.price : '') + '|' + (intra ? !!S.ext : '') + '|' + (native ? '' : iv);
   const cache = data._preps || (data._preps = new Map());
   if (cache.has(key)) return cache.get(key);
   let bars = data.bars, mins = intra ? etMins(data) : null, extAuto = false;
@@ -1557,10 +1700,15 @@ function prepBars(data, lq, iv){
   }
   // copies, so each interval keeps its own indicator values
   bars = bars.map(b => ({...b}));
-  if (live != null && bars.length){
-    const lb = bars[bars.length-1];
-    bars[bars.length-1] = {...lb, c: live, h: lb.h != null ? Math.max(lb.h, live) : lb.h, l: lb.l != null ? Math.min(lb.l, live) : lb.l};
+  let at = -1;
+  if (pin === 'live' || (pin === 'close' && !intra)) at = bars.length - 1;
+  else if (pin === 'close'){
+    const end = session(qd).end || 960;
+    for (let i = bars.length - 1; i >= 0 && etISO.format(bars[i].t) === qd; i--) if (mins[i] >= 570 && mins[i] < end){ at = i; break; }
   }
+  if (at >= 0){ const px = lq.price, lb = bars[at];
+    bars[at] = {...lb, c: px, h: lb.h != null ? Math.max(lb.h, px) : lb.h, l: lb.l != null ? Math.min(lb.l, px) : lb.l}; }
+  const edge = at >= 0 && at === bars.length - 1;           // the chart ends at the quote's own price
   const ohlc = bars.every(b => b.o != null && b.h != null && b.l != null);
   let warm = data.warm;
   if (!native && bars.length){
@@ -1585,7 +1733,7 @@ function prepBars(data, lq, iv){
     }
   }
   indicators(bars, warm);
-  const prep = {key, bars, mins, extAuto, ohlc, iv: native ? (IV_FOR[data.range] || ['1d'])[0] : iv};
+  const prep = {key, bars, mins, extAuto, ohlc, edge, iv: native ? (IV_FOR[data.range] || ['1d'])[0] : iv};
   if (cache.size > 6) cache.delete(cache.keys().next().value);
   cache.set(key, prep);
   return prep;
@@ -1733,12 +1881,12 @@ function draw(){
   const N = bars.length; let off = 0;
   if (S.view){ const a = Math.max(0, Math.floor(S.view.a * (N-1))), z = Math.min(N-1, Math.ceil(S.view.b * (N-1))); if (z - a >= 1){ bars = bars.slice(a, z + 1); off = a; } }
   const n = bars.length, cmpOn = S.cmp && !SNAP;
-  const base = cmpOn ? bars[0].c : S.range === '1D' && lq?.prevClose ? lq.prevClose : bars[0].c;
-  const last = bars[n-1].c, dir = last - base, col = dir >= 0 ? '#34d399' : '#f87171';
-  const rangeWord = ({'1D': lq?.status === 'REG_MKT' ? 'today' : S.ext || prep.extAuto ? 'last session, incl. extended hours' : 'last session','1W':'past 5 days','1M':'past month','6M':'past 6 months','1Y':'past year','5Y':'past 5 years'})[S.range];
+  const mv = chartMove(data, lq, prep, off, n), base = mv.base;
+  const last = bars[n-1].c, dir = mv.change, col = dir >= 0 ? '#34d399' : '#f87171';
+  const rangeWord = n < N ? 'in view' : ({'1D': lq?.status === 'REG_MKT' ? 'today' : S.ext || prep.extAuto ? 'last session, incl. extended hours' : 'last session','1W':'past 5 days','1M':'past month','6M':'past 6 months','1Y':'past year','5Y':'past 5 years'})[S.range];
   const rc = $('#rc'); rc.className = 'rc num ' + cls(dir);
-  setText(rc, `${signed(dir)} (${pct((last/base - 1)*100)}) ${rangeWord}`);
-  chartEl.setAttribute('aria-label', `${S.sym} price chart, ${rangeWord}: ${dir >= 0 ? 'up' : 'down'} ${Math.abs((last/base - 1)*100).toFixed(2)}% to ${usd(last)}. Use the left and right arrow keys to read values.`);
+  setText(rc, `${signed(dir)} (${pct(mv.pct)}) ${rangeWord}`);
+  chartEl.setAttribute('aria-label', `${S.sym} price chart, ${rangeWord}: ${dir >= 0 ? 'up' : 'down'} ${Math.abs(mv.pct).toFixed(2)}% to ${usd(last)}. Use the left and right arrow keys to read values.`);
   const candle = S.mode === 'candle' && !cmpOn && prep.ohlc;
   const panes = cmpOn ? [] : [S.rsiP && 'rsi', S.macdP && 'macd'].filter(Boolean), PH = 78, H = h - panes.length * PH;
   const L = 56, R = 12, T = 16, B = 24, volH = S.vol && !cmpOn ? Math.round((H-T-B)*0.24) : 0;
@@ -1769,10 +1917,12 @@ function draw(){
   let lines = null, min = Infinity, max = -Infinity, ovs = [];
   if (cmpOn){
     const key = b => b.d || b.t;
-    const mk = (sym, bs, color) => { const m = new Map(bs.map(b => [key(b), b.c])); let c0 = null;
+    // every line starts from its own close before the range (or before the zoomed-in window), like the change label
+    const mk = (sym, bs, color, c0) => { const m = new Map(bs.map(b => [key(b), b.c]));
+      if (c0 == null && off > 0) c0 = m.get(key(prep.bars[off - 1]));
       return {sym, color, vals: bars.map(b => { const v = m.get(key(b)); if (v == null) return null; if (c0 == null) c0 = v; return (v / c0 - 1) * 100; })}; };
-    lines = [mk(S.sym, bars, '#e8edf7')];
-    cmpSyms().forEach((s, i) => { const cd = S.chart.get(s + '|' + S.range)?.data; if (cd?.bars?.length) lines.push(mk(s, cd.bars, CMP_COL[i])); });
+    lines = [mk(S.sym, bars, '#e8edf7', base)];
+    cmpSyms().forEach((s, i) => { const cd = S.chart.get(s + '|' + S.range)?.data; if (cd?.bars?.length) lines.push(mk(s, cd.bars, CMP_COL[i], off > 0 ? null : rangeBase(cd, S.q[s]))); });
     for (const ln of lines) for (const v of ln.vals) if (v != null){ if (v < min) min = v; if (v > max) max = v; }
   } else {
     for (const b of bars){ const lo = candle ? b.l : b.c, hi = candle ? b.h : b.c; if (lo < min) min = lo; if (hi > max) max = hi; }
@@ -2089,7 +2239,7 @@ chartEl.addEventListener('blur', () => { S.hover = null; scheduleHover(); });
 new ResizeObserver(scheduleDraw).observe(chartEl);
 $('#ivSel').addEventListener('change', e => setIv(e.target.value));
 AP.chartGeom = () => geom;                // for checking the chart from the browser console
-setInterval(() => { if (!SNAP && !document.hidden && S.sym && (S.range === '1D' || S.range === '1W') && mkt(S.q[S.sym]) !== 'closed') fetchChart(S.sym, S.range).then(scheduleDraw).catch(()=>{}); }, 20000);
+setInterval(() => { if (!SNAP && !document.hidden && S.sym && S.viewTab === 'stock' && (S.range === '1D' || S.range === '1W') && mkt(S.q[S.sym]) !== 'closed' && due('chart', 20000)) fetchChart(S.sym, S.range).then(scheduleDraw).catch(()=>{}); }, 20000);
 
 /* ---------- side-by-side charts ---------- */
 // Up to four small charts, each with its own stock, range, interval and style, kept in this browser.
@@ -2145,8 +2295,11 @@ function mcDraw(i){
   const lq = S.q[p.sym], prep = prepBars(data, lq, ivOf(p.range, p.iv)), bars = prep.bars, n = bars.length;
   if (n < 2){ m.msg.style.display = 'grid'; m.msg.textContent = 'Not enough bars yet for this interval'; return; }
   const candle = p.mode === 'candle' && prep.ohlc;
+  const cb = m.el.querySelector('[data-mcm="candle"]'), lb = m.el.querySelector('[data-mcm="line"]');
+  cb.disabled = !prep.ohlc; cb.title = prep.ohlc ? '' : 'Candles are not available for this range here';
+  cb.classList.toggle('on', candle); lb.classList.toggle('on', !candle);
   const L = 52, R = 8, T = 8, B = 20, volH = Math.round((h - T - B) * 0.16), ph = h - T - B - volH - 6;
-  const base = p.range === '1D' && lq?.prevClose ? lq.prevClose : bars[0].c, last = bars[n-1].c, dir = last - base, col = dir >= 0 ? '#34d399' : '#f87171';
+  const mv = chartMove(data, lq, prep, 0, n), base = mv.base, last = bars[n-1].c, dir = mv.change, col = dir >= 0 ? '#34d399' : '#f87171';
   let min = Infinity, max = -Infinity;
   for (const b of bars){ const lo = candle ? b.l : b.c, hi = candle ? b.h : b.c; if (lo < min) min = lo; if (hi > max) max = hi; }
   if (p.range === '1D'){ min = Math.min(min, base); max = Math.max(max, base); }
@@ -2180,7 +2333,7 @@ function mcDraw(i){
   const vs = bars.map(b => b.v || 0).sort((a, z) => a - z), vmax = vs[Math.floor(vs.length * 0.98)] || vs[vs.length - 1] || 0;
   if (vmax) bars.forEach((b, k) => { const bh = Math.min(1, (b.v || 0) / vmax) * volH;
     c.fillStyle = (k ? b.c >= bars[k - 1].c : b.c >= (b.o ?? b.c)) ? 'rgba(52,211,153,.45)' : 'rgba(248,113,113,.45)'; c.fillRect(X(k) - bw / 2, h - B - bh, Math.max(1, bw), bh); });
-  m.px.className = 'mc-px num ' + cls(dir); m.px.textContent = `${usd(last)} ${pct((last / base - 1) * 100)}`;
+  m.px.className = 'mc-px num ' + cls(dir); m.px.textContent = `${usd(last)} ${pct(mv.pct)}`;
   m.g = {X, Y, bars, n, L, R, w, h, T, ph, base, candle, col, iv: prep.iv};
   mcHover(i);
 }
@@ -2224,7 +2377,7 @@ $('#mcLayout').addEventListener('click', e => { const b = e.target.closest('[dat
 new ResizeObserver(() => mcEnsure()).observe($('#sec-multi'));
 AP.onView.push(v => { if (v === 'stock') requestAnimationFrame(mcEnsure); });
 AP.onLive.push(() => mcDrawAll());
-setInterval(() => { if (SNAP || document.hidden || !mcEls.length || !mcShown() || mkt(S.q[S.sym]) === 'closed') return;
+setInterval(() => { if (SNAP || document.hidden || !mcEls.length || !mcShown() || mkt(S.q[S.sym]) === 'closed' || !due('mc', 20000)) return;
   S.mc.p.slice(0, S.mc.n).forEach((p, i) => { if (p.range === '1D' || p.range === '1W') fetchChart(p.sym, p.range).then(() => mcDraw(i)).catch(() => {}); }); }, 20000);
 
 /* ---------- layout: jump bar and collapsible cards ---------- */
@@ -2250,7 +2403,8 @@ document.addEventListener('click', e => {
   if (t.dataset.unwatch) return toggleWatch(t.dataset.unwatch);
   if (t.dataset.move) return moveWatch(t.closest('[data-row]').dataset.row, +t.dataset.move);
   if (t.dataset.sym){ $('#wlDrop').classList.remove('open'); closeResults();
-    const go = !!t.closest('#rel,#sec-markets,#sec-screener,#sec-movers,#sec-home'); select(t.dataset.sym); if (go){ setView('stock'); window.scrollTo({top: 0}); } return; }
+    if (!canOpen(t.dataset.sym)) return toast(`${t.dataset.sym} isn't saved in this shared copy. Every stock opens in Pulse's live app.`);
+    const go = !!t.closest('#rel,#sec-markets,#sec-screener,#sec-movers,#sec-home,#wlDrop'); select(t.dataset.sym); if (go){ setView('stock'); window.scrollTo({top: 0}); } return; }
   if (t.dataset.range) return setRange(t.dataset.range);
   if (t.dataset.mode) return setMode(t.dataset.mode);
   if (t.dataset.ov) return setOv(t.dataset.ov);
@@ -2276,38 +2430,49 @@ $('#wlDrop').addEventListener('change', e => {
   if (f !== 'cost' && v > 0){ checkAlerts(); try{ if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); }catch{} }
   saveState(); renderStrip();
 });
-// Warm the cache as soon as the pointer reaches a ticker or range tab, so the click itself is instant.
+// Warm the chart once the pointer rests on a ticker or range tab for 150 ms, so the click itself is instant
+// (sweeping the pointer across the watchlist loads nothing).
+let hoverT = 0;
 document.addEventListener('pointerover', e => {
   const t = e.target.closest('[data-sym],[data-range]'); if (!t || t.contains(e.relatedTarget)) return;
-  if (t.dataset.sym) prefetch(t.dataset.sym);
-  else if (S.sym) fetchChart(S.sym, t.dataset.range).catch(()=>{});
+  clearTimeout(hoverT);
+  hoverT = setTimeout(() => { if (!t.matches(':hover')) return;
+    if (t.dataset.sym) prefetch(t.dataset.sym);
+    else if (S.sym && RANGES.includes(t.dataset.range)) fetchChart(S.sym, t.dataset.range).catch(()=>{}); }, 150);
 });
 
 /* ---------- search ---------- */
 const qi = $('#q'), rs = $('#results'); let sAbort = null, sTimer = 0, sel = -1, sItems = [];
 function closeResults(){ rs.classList.remove('open'); sel = -1; }
 function showResults(){
-  rs.innerHTML = sItems.length ? sItems.map((r, i) => `<button data-sym="${esc(r.symbol)}" class="${i === sel ? 'sel' : ''}"><b>${esc(r.symbol)}</b><span>${esc(r.name)}</span><em${r.saved ? ' style="color:var(--accent)"' : ''}>${esc(r.exchange || '')}</em></button>`).join('')
-      + (SNAP && sItems.some(r => !r.saved) ? `<div class="empty">Only ${esc(Object.keys(SNAP.quotes).join(', '))} have data in this snapshot.</div>` : '')
-    : SNAP ? '<div class="empty">No US-listed stock matches.</div>' : `<div class="empty">No US-listed matches. Press Enter to try “${esc(qi.value.trim().toUpperCase())}” as a ticker.</div>`;
+  const saved = SNAP ? Object.keys(SNAP.quotes).join(', ') : '';
+  rs.innerHTML = sItems.length ? sItems.map((r, i) => !SNAP || r.saved
+      ? `<button data-sym="${esc(r.symbol)}" class="${i === sel ? 'sel' : ''}"><b>${esc(r.symbol)}</b><span>${esc(r.name)}</span><em${r.saved ? ' style="color:var(--accent)"' : ''}>${esc(r.exchange || '')}</em></button>`
+      : `<div class="nosave" title="Not saved in this shared copy"><b>${esc(r.symbol)}</b><span>${esc(r.name)}</span><em>Live app only</em></div>`).join('')
+      + (SNAP && sItems.some(r => !r.saved) ? `<div class="empty">This shared copy has data for ${esc(saved)}; every other stock opens in Pulse's live app.</div>` : '')
+    : SNAP ? `<div class="empty">No US-listed stock matches. This shared copy has data for ${esc(saved)}.</div>`
+    : `<div class="empty">No US-listed matches. Press Enter to try “${esc(qi.value.trim().toUpperCase())}” as a ticker.</div>`;
   rs.classList.add('open');
 }
+// Keyboard picks move only between results that can open.
+const pickable = () => sItems.map((r, i) => !SNAP || r.saved ? i : -1).filter(i => i >= 0);
 qi.addEventListener('input', () => {
   clearTimeout(sTimer); const v = qi.value.trim();
   if (!v){ sAbort?.abort(); return closeResults(); }
   sTimer = setTimeout(async () => {
     sAbort?.abort(); sAbort = new AbortController();
     try{ const r = await getJSON('/api/search?q=' + encodeURIComponent(v), sAbort.signal);
-      if (qi.value.trim() !== v) return; sItems = r.results; sel = sItems.length ? 0 : -1; showResults();
+      if (qi.value.trim() !== v) return; sItems = r.results; sel = pickable()[0] ?? -1; showResults();
     }catch(err){ if (err.name !== 'AbortError'){ sItems = []; showResults(); } }
   }, 120);
 });
 qi.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
-    if (!sItems.length) return; e.preventDefault();
-    sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + sItems.length) % sItems.length; showResults();
+    const ok = pickable(); if (!ok.length) return; e.preventDefault();
+    const k = ok.indexOf(sel); sel = ok[(k + (e.key === 'ArrowDown' ? 1 : -1) + ok.length) % ok.length]; showResults();
   } else if (e.key === 'Enter'){
     const pick = sItems[sel]?.symbol || qi.value.trim().toUpperCase();
+    if (!canOpen(pick)){ if (SYM_OK.test(pick)) toast(`${pick} isn't saved in this shared copy. Every stock opens in Pulse's live app.`); return; }
     if (SYM_OK.test(pick)){ select(pick); qi.value = ''; sItems = []; closeResults(); qi.blur(); }
   } else if (e.key === 'Escape'){ closeResults(); qi.blur(); }
 });
@@ -2321,10 +2486,15 @@ rs.addEventListener('click', e => e.stopPropagation());
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.search')) closeResults(); });
 document.addEventListener('keydown', e => { if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)){ e.preventDefault(); qi.focus(); } });
 window.addEventListener('hashchange', () => { const s = location.hash.slice(1).toUpperCase(); if (s) select(s); });
+// Phones: below 820 px the header with search, the watchlist and settings scrolls away, so a button brings it back.
+const toTop = $('#toTop'), narrow = matchMedia('(max-width:820px)');
+const showTop = () => { const on = narrow.matches && scrollY > 900; if (toTop.hidden === on) toTop.hidden = !on; };
+addEventListener('scroll', showTop, {passive: true}); narrow.addEventListener?.('change', showTop);
+toTop.addEventListener('click', () => { window.scrollTo({top: 0}); qi.focus({preventScroll: true}); });
 
 // Paper trading lives in paper.js (kept in this browser only); it plugs in here.
-const paperApi = window.PulsePaper ? window.PulsePaper({$, esc, store, S, SNAP, usd, money, pct, cls, fD, fT, fDY, both, setText, fetchChart, inflight, getJSON, scheduleDraw, mkt, settings: () => S.set})
-  : {renderPaperLive(){}, paperSyms(){ return []; }, fills(){ return []; }, feed(){}, pick(){}, selected(){ return null; }, reset(){}, summary(){ return null; }};
+const paperApi = window.PulsePaper ? window.PulsePaper({$, esc, store, S, SNAP, usd, money, pct, cls, fD, fT, fDY, both, setText, fetchChart, inflight, getJSON, scheduleDraw, mkt, due, settings: () => S.set})
+  : {renderPaperLive(){}, paperSyms(){ return []; }, fills(){ return []; }, feed(){}, pick(){}, side(){}, selected(){ return null; }, reset(){}, summary(){ return null; }};
 const {renderPaperLive, paperSyms} = paperApi; AP.paper = paperApi;
 
 /* ---------- views: the page is split into four so nothing is a long scroll ---------- */
@@ -2354,11 +2524,9 @@ AP.onLive.push(renderPaperLive);
 
 /* ---------- Home: the day at a glance ---------- */
 let hmIdx = null, hmIdxT = 0;
-const setHTML = setH;
-function etNow(){ return new Date(new Date().toLocaleString('en-US', {timeZone: NY})); }
 function marketClock(){
   // Regular US hours are 9:30 AM to 4:00 PM Eastern on trading days, 1:00 PM on early-close days (see nyseYear).
-  const e = etNow(), mins = e.getHours() * 60 + e.getMinutes(), today = etISO.format(new Date()), day = session(today);
+  const mins = etMinsNow(), today = etISO.format(new Date()), day = session(today);
   const span = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return (h ? h + ' h ' : '') + r + ' min'; };
   if (day.open && mins >= day.start && mins < day.end)
     return `Markets close in ${span(day.end - mins)}, at ${day.early ? '1:00 PM ET (early close)' : '4:00 PM ET'}`;
@@ -2380,31 +2548,65 @@ function spark(sym){
   const col = c[c.length - 1] >= base ? 'var(--up)' : 'var(--down)';
   return `<svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--line2)" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${c.map((v, i) => X(i) + ',' + Y(v)).join(' ')}"/></svg>`;
 }
+// Top headlines for Home: no press-release wires, ranked by how many outlets carried the story, the publisher and how recent it is.
+const WIRES = /\b(PR ?Newswire|Business ?Wire|Globe ?Newswire|ACCESS ?Newswire|Accesswire|Newsfile|EIN Presswire|PRWeb|Cision)\b/i;
+const PUB_RANK = {'Reuters': 3, 'Bloomberg': 3, 'The Wall Street Journal': 3, 'Financial Times': 3, 'The New York Times': 2.5, 'CNBC': 2, 'MarketWatch': 2,
+  'Associated Press': 2, "Barron's": 2, 'Federal Reserve': 2, 'BBC': 1.5, 'The Guardian': 1.5, 'Fortune': 1.5};
+function topHeadlines(items, k){
+  const now = SNAP ? SNAP.savedAt : Date.now(), score = i => 2 * Math.min(4, (i.outlets || 1) - 1) + (PUB_RANK[i.source] || 1) - (now - i.time) / 3 / 3600e3;
+  return items.filter(i => i.title && i.time && !WIRES.test(i.source || '') && now - i.time < 24 * 3600e3).sort((a, b) => score(b) - score(a)).slice(0, k);
+}
+// Outlook tags for every watchlist stock on Home: the shared copy saves each read; the live app loads them one at a time.
+let readsBusy = false;
+function loadReads(){
+  if (SNAP || readsBusy) return;
+  const todo = S.watch.filter(s => !S.ins.get(s)); if (!todo.length) return;
+  readsBusy = true;
+  (async () => { for (const s of todo){ if (S.viewTab !== 'home') break; try{ await fetchIns(s); renderHome(); }catch{} } readsBusy = false; })();
+}
+// A block with fixed parts: built once, then each part is updated on its own (a price tick never rebuilds a button).
+function partsOf(el, cls){
+  if (!el.querySelector(':scope > .' + cls[0])){ el.innerHTML = cls.map(c => `<div class="${c}"></div>`).join(''); el._h = null; }
+  return cls.map(c => el.querySelector(':scope > .' + c));
+}
 function renderHome(fresh){
   if (S.viewTab !== 'home') return;
-  const now = new Date(), h = etNow().getHours(), hr = now.getHours();
+  const now = new Date(), hr = now.getHours();
   setText($('#hmHello'), hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening');
   setText($('#hmDate'), new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'}).format(now));
   const q0 = S.q[S.sym] || Object.values(S.q)[0], st = SNAP ? 'Saved snapshot' : !q0 ? 'Connecting…' : ({open: 'US markets are open', pre: 'Pre-market trading', post: 'After-hours trading', closed: 'US markets are closed'})[mkt(q0)];
-  setHTML($('#hmMarket'), `<span class="pill ${mkt(q0) === 'open' && !SNAP ? 'open' : mkt(q0) === 'pre' || mkt(q0) === 'post' || SNAP ? 'ext' : ''}"><i></i>${esc(st)}</span>${SNAP ? '' : `<span>${esc(marketClock())}</span>`}`);
+  setH($('#hmMarket'), `<span class="pill ${mkt(q0) === 'open' && !SNAP ? 'open' : mkt(q0) === 'pre' || mkt(q0) === 'post' || SNAP ? 'ext' : ''}"><i></i>${esc(st)}</span>${SNAP ? '' : `<span>${esc(marketClock())}</span>`}`);
   if (fresh || Date.now() - hmIdxT > 60000){ hmIdxT = Date.now(); fetchMarket().then(m => { hmIdx = m; renderHome(); }).catch(() => {}); }
-  setHTML($('#hmIdx'), hmIdx?.indexes ? hmIdx.indexes.map(x => `<div class="stat"><span>${esc(x.name)}</span><b class="num">${x.symbol === 'US10Y' ? x.price.toFixed(3) + '%' : money(x.price)}</b><span class="num ${cls(x.changePct)}">${pct(x.changePct)}</span></div>`).join('')
+  setH($('#hmIdx'), hmIdx?.indexes ? hmIdx.indexes.map(x => `<div class="stat"><span>${esc(x.name)}</span><b class="num">${x.symbol === 'US10Y' ? x.price.toFixed(3) + '%' : money(x.price)}</b><span class="num ${cls(x.changePct)}">${pct(x.changePct)}</span></div>`).join('')
     : '<div class="none">Loading the market…</div>');
-  // watchlist cards with today's line
+  // watchlist cards with today's line: one button per stock, kept while only its numbers change
   if (fresh && !SNAP?.spark) S.watch.forEach(s => fetchChart(s, '1D').then(() => { if (S.viewTab === 'home') renderHome(); }).catch(() => {}));
-  setHTML($('#hmWatch'), S.watch.length ? S.watch.map(s => {
-    const q = S.q[s], read = S.ins.get(s)?.data?.outlook?.read, ed = q?.earnings && mdy(q.earnings.date), en = ed ? daysUntil(ed) : null, m = S.meta[s] || {};
-    const own = m.cost && q ? (q.price / m.cost - 1) * 100 : null;
-    return `<button class="hmc" data-sym="${esc(s)}"><span class="r1"><b>${esc(s)}</b><span class="num ${cls(q?.changePct)}" style="font-weight:700">${q ? pct(q.changePct) : ''}</span></span>
-      <span class="nm">${esc(q?.name || (S.bad.has(s) ? 'No data' : 'Loading…'))}</span><span class="px num">${q ? usd(q.price) : '—'}</span>${spark(s)}
-      <span class="tags">${read ? `<span class="tg ${read === 'Bullish' ? 'up' : read === 'Bearish' ? 'down' : ''}">${esc(read)}</span>` : ''}${en != null && en >= 0 && en <= 14 ? `<span class="tg gold">Earnings ${en === 0 ? 'today' : en === 1 ? 'tomorrow' : 'in ' + en + ' days'}</span>` : ''}${own != null ? `<span class="tg ${cls(own)}">${pct(own)} vs cost</span>` : ''}</span></button>`; }).join('')
-    : '<div class="none">Your watchlist is empty. Search for a stock and tap ★ to add it.</div>');
-  // paper account
-  const p = paperApi.summary();
-  setHTML($('#hmPaper'), p ? `<div class="stats" style="margin-top:0;padding-top:0;border-top:0;grid-template-columns:repeat(2,1fr)">
+  if (fresh) loadReads();
+  const hw = $('#hmWatch');
+  if (!S.watch.length){ hw.dataset.sig = ''; setH(hw, '<div class="none">Your watchlist is empty. Search for a stock and tap ★ to add it.</div>'); }
+  else { hw._h = null;
+    keyed(hw, S.watch.map(symbol => ({symbol})), ({symbol}) => {
+      const b = document.createElement('button'); b.className = 'hmc'; b.dataset.sym = symbol;
+      b.innerHTML = '<span class="r1"><b></b><span class="num ch" style="font-weight:700"></span></span><span class="nm"></span><span class="px num"></span><span class="sp"></span><span class="tags"></span>';
+      b.querySelector('b').textContent = symbol; return b;
+    }, (el, {symbol: s}) => {
+      const q = S.q[s], read = S.ins.get(s)?.data?.outlook?.read || SNAP?.reads?.[s], ed = q?.earnings && mdy(q.earnings.date), en = ed ? daysUntil(ed) : null, m = S.meta[s] || {};
+      const own = m.cost && q ? (q.price / m.cost - 1) * 100 : null, ch = el.querySelector('.ch');
+      setText(ch, q ? pct(q.changePct) : ''); ch.className = 'num ch ' + cls(q?.changePct);
+      setText(el.querySelector('.nm'), q?.name || (S.bad.has(s) ? 'No data' : 'Loading…'));
+      setText(el.querySelector('.px'), q ? usd(q.price) : '—');
+      setH(el.querySelector('.sp'), spark(s));
+      setH(el.querySelector('.tags'), `${read ? `<span class="tg ${read === 'Bullish' ? 'up' : read === 'Bearish' ? 'down' : ''}" title="Outlook read">${esc(read)}</span>` : ''}${en != null && en >= 0 && en <= 14 ? `<span class="tg gold">Earnings ${en === 0 ? 'today' : en === 1 ? 'tomorrow' : 'in ' + en + ' days'}</span>` : ''}${own != null ? `<span class="tg ${cls(own)}">${pct(own)} vs cost</span>` : ''}`);
+    });
+  }
+  // paper account: the numbers change with prices, the button stays put
+  const p = paperApi.summary(), hp = $('#hmPaper');
+  if (!p) setH(hp, '<div class="none">Paper trading is not available.</div>');
+  else { const [st, acts] = partsOf(hp, ['hp-stats', 'hm-acts']);
+    if (!acts.children.length) acts.innerHTML = '<button class="btn buy" data-home="trade">Open paper trading</button>';
+    setH(st, `<div class="stats" style="margin-top:0;padding-top:0;border-top:0;grid-template-columns:repeat(2,1fr)">
       <div class="stat"><span>Account value</span><b class="num">${usd(p.equity)}</b><span class="num ${cls(p.equity - p.start)}">${sgn(p.equity - p.start)}${usd(Math.abs(p.equity - p.start))} since start</span></div>
-      <div class="stat"><span>Open profit / loss</span><b class="num ${p.positions ? cls(p.open) : ''}">${sgn(p.open)}${usd(Math.abs(p.open))}</b><span>${p.positions} position${p.positions === 1 ? '' : 's'}, ${p.orders} working order${p.orders === 1 ? '' : 's'}</span></div></div>
-    <div class="hm-acts"><button class="btn buy" data-home="trade">Open paper trading</button></div>` : '<div class="none">Paper trading is not available.</div>');
+      <div class="stat"><span>Open profit / loss</span><b class="num ${p.positions ? cls(p.open) : ''}">${sgn(p.open)}${usd(Math.abs(p.open))}</b><span>${p.positions} position${p.positions === 1 ? '' : 's'}, ${p.orders} working order${p.orders === 1 ? '' : 's'}</span></div></div>`); }
   // coming up: watchlist earnings and dividends, then the economy
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const soon = [];
@@ -2415,11 +2617,13 @@ function renderHome(fresh){
     if (xn != null && xn >= 0 && xn <= 14) soon.push({d: xd, t: `${s} ex-dividend`, sub: q.dividend.amount != null ? usd(q.dividend.amount) + ' per share' : '', sym: s}); }
   for (const e of (S.macro?.events || []).filter(e => isoDay(e.date) >= today).slice(0, 6)) soon.push({d: isoDay(e.date), t: e.event, sub: e.consensus ? 'Consensus ' + e.consensus : e.previous ? 'Previous ' + e.previous : 'Economic release'});
   soon.sort((a, b) => a.d - b.d);
-  setHTML($('#hmSoon'), soon.length ? soon.slice(0, 8).map(e => `<div class="ev ${e.hot ? 'hot' : ''}"><div><b>${esc(e.t)}</b><span>${esc(e.sub)}</span></div><span class="date">${esc(fLocalD.format(e.d))}</span></div>`).join('')
+  setH($('#hmSoon'), soon.length ? soon.slice(0, 8).map(e => `<div class="ev ${e.hot ? 'hot' : ''}"><div><b>${esc(e.t)}</b><span>${esc(e.sub)}</span></div><span class="date">${esc(fLocalD.format(e.d))}</span></div>`).join('')
     : `<div class="none">${S.macro ? 'Nothing scheduled for your watchlist or the economy in the next two weeks.' : 'Loading…'}</div>`);
-  setHTML($('#hmNews'), mnData ? (mnData.items || []).slice(0, 6).map(newsLink).join('') + '<div class="hm-acts"><button class="btn ghost" data-home="news">All market news</button></div>' : '<div class="none">Loading headlines…</div>');
-  const g = AP.guide?.progress?.();
-  setHTML($('#hmLearn'), `${g ? `<div class="fact"><span>You have finished ${g.done} of ${g.total} tutorial topics.${g.next ? ` Up next: <b>${esc(g.next.title)}</b> in ${esc(g.next.section)}.` : ''}</span></div>` : ''}
+  const [hn, hnActs] = partsOf($('#hmNews'), ['hn-list', 'hm-acts']);
+  if (!hnActs.children.length) hnActs.innerHTML = '<button class="btn ghost" data-home="news">All market news</button>';
+  setH(hn, !mnData ? '<div class="none">Loading headlines…</div>' : topHeadlines(mnData.items || [], 6).map(i => newsLink(i, mnAt)).join('') || '<div class="none">No major headlines in the last day.</div>');
+  const g = guideProgress();
+  setH($('#hmLearn'), `${g ? `<div class="fact"><span>You have finished ${g.done} of ${g.total} tutorial topics.${g.next ? ` Up next: <b>${esc(g.next.title)}</b> in ${esc(g.next.section)}.` : ''}</span></div>` : ''}
     <div class="hm-acts">${g?.next ? '<button class="btn buy" data-home="continue">Continue learning</button>' : ''}<button class="btn" data-home="tour">Take the 2-minute tour</button><button class="btn ghost" data-home="learn">All tutorials</button></div>
     <div class="hm-acts"><button class="btn" data-home="search">Search a stock <span class="muted" style="margin-left:6px">/</span></button>${SNAP ? '' : '<button class="btn" data-home="screener">Stock screener</button>'}<button class="btn" data-home="markets">Markets</button><button class="btn" data-home="settings">Settings</button></div>`);
 }
@@ -2439,6 +2643,56 @@ $('#sec-home').addEventListener('click', e => {
   else if (a === 'continue'){ const n = AP.guide?.progress()?.next; if (n) AP.guide.start(n.key, n.i); }
   window.scrollTo(0, a === 'news' || a === 'screener' ? window.scrollY : 0);
 });
+
+/* ---------- tutorials: guide.js (68 KB) loads only when Learn, a Guide button or a tour is opened ---------- */
+// An index of the tutorials [key, section title, sections with a Guide button, tutorial titles], so the page can place
+// the Guide buttons and count progress before guide.js is loaded. GuideIndex in tests/test_page_js.py keeps it in step with guide.js.
+const GUIDE_INDEX = [["start","Getting started",[],["A quick tour of Pulse","The five views","Is the data live?","Keyboard and quick moves","The shared copy of the app"]],["home","Home",["hm-hero"],["Market status and the indexes","Your watchlist at a glance","Paper account and what is coming up","Headlines and shortcuts"]],["settings","Settings",["st-general"],["Start page and time zone","Live data speed and the price check","Chart defaults","Alerts and notifications","Paper trading options","Tutorials and your data"]],["watch","Search, watchlist and alerts",[],["Find any stock","Build your watchlist","Organize the watchlist","Track your own cost","Price alerts","Move, volume and earnings alerts"]],["chart","The price chart",["sec-chart"],["Reading the price header","Time ranges","Intervals: 1 minute to monthly","Line or candles","Hover for exact values","Moving averages, EMA and Bollinger Bands","VWAP on the 1-day chart","Volume profile","Volume, RSI and MACD panels","Compare with the market","Zoom and pan","Trendlines","Fibonacci retracements","Price lines","Erasing and keeping drawings","Markers on the chart"]],["multi","Side-by-side charts",["sec-multi"],["Set up the charts","Reading and opening them"]],["outlook","Outlook scorecard",["sec-outlook"],["What the read means","The signals and their weights","The track record and its baseline","Using the scorecard sensibly"]],["rel","Relative strength",["sec-rel"],["Reading the table","Leads and lags","Jump to a peer"]],["tech","Trend, momentum and volume",["sec-tech"],["Distance from the averages","RSI and VWAP","Volume pace versus volume so far"]],["broker","Brokerage account",["sec-broker"],["Connecting your Alpaca account","Practice first, then real money","Reviewing and placing an order","Buying by dollar amount","Take-profit and stop-loss on a buy","Protecting shares you already own","Recurring buys, with your OK each time","Order types and how long they last","Cancelling, selling and limits"]],["paper","Paper trading",["sec-paper"],["Your practice account","Placing a stock order","Limit and stop orders","Stop-loss and take-profit","Managing positions","Your trade journal","Day trades and resetting","Your trades on the chart"]],["options","Options",["sec-options"],["Calls and puts in plain words","Reading the option chain","Bid, ask and the spread","Picking an expiry","Volume, open interest and unusual activity","The put/call ratio","Buying a call or put on paper","Reading the payoff diagram","Selling options and collateral","Building a spread","What happens at expiration","The implied move around earnings"]],["markets","Markets overview",["sec-markets"],["Indexes, VIX and the 10-year yield","The sector heatmap","Today's movers"]],["mnews","Market news",["sec-mnews"],["Where the headlines come from","Filtering by publisher"]],["screener","Stock screener",["sec-screener"],["Setting filters","Reading the results","Example screens"]],["movers","Watchlist movers",["sec-movers"],["Your gainers and drops"]],["company","Company",["sec-company"],["Company profile","Earnings and how the stock reacted","Quarterly results","Short interest"]],["events","Upcoming events",["sec-events"],["Earnings and dividend dates","What options and analysts expect","The macro calendar"]],["why","What's moving it",["sec-why"],["Headline themes","The numbers and the analysts"]],["news","Stock news and filings",["sec-news","sec-prem"],["Where the stories come from","Filtering by publisher","SEC filings","Barron's and MarketWatch"]]];
+const guideIndex = () => GUIDE_INDEX.filter(([k]) => k !== 'broker' || AP.broker);     // no brokerage tutorials without the module
+function guideProgress(){
+  const done = sObj('ap.guideDone'); let n = 0, total = 0, next = null;
+  for (const [key, title, , tuts] of guideIndex()) tuts.forEach((t, i) => { total++; if (done[key + ':' + i]) n++; else if (!next) next = {key, i, title: t, section: title}; });
+  return {done: n, total, next};
+}
+let guideP = null;
+function loadGuide(){
+  if (AP.guideReal) return Promise.resolve(AP.guideReal);
+  return guideP || (guideP = new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'guide.js';
+    sc.onload = () => { try{ ok(AP.guideReal = window.PulseGuide(AP)); }catch(e){ guideP = null; no(e); } };
+    sc.onerror = () => { guideP = null; sc.remove(); no(new Error('guide.js')); };
+    document.head.append(sc);
+  }));
+}
+const withGuide = f => loadGuide().then(f, () => toast('The tutorials could not be loaded right now. Try again in a moment.'));
+AP.guide = {open: k => withGuide(g => g.open(k)), start: (k, i) => withGuide(g => g.start(k, i)), progress: guideProgress,
+  reset(){ store.set('ap.guideDone', {}); AP.guideReal?.reset(); }};
+function guideSetup(){
+  for (const [key, title, secs] of guideIndex()) for (const id of secs){
+    const sec = document.getElementById(id); if (!sec) continue;
+    const b = document.createElement('button'); b.className = 'gd-q'; b.dataset.guide = key;
+    b.textContent = 'Guide'; b.title = 'Tutorials for ' + title; b.setAttribute('aria-label', 'Open the tutorials for ' + title);
+    const ch = sec.querySelector('.ch'), col = ch?.querySelector('.col');
+    if (ch) col ? ch.insertBefore(b, col) : ch.append(b);
+    else sec.querySelector('.id')?.append(b);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.gd-q'); if (b){ e.stopPropagation(); AP.guide.open(b.dataset.guide); return; }
+    if (e.target.closest('#learnBtn')){ e.stopPropagation(); AP.guide.open(); }
+  }, true);
+  // The first visit gets a card at the top of Home, rather than a box that pops up over the page.
+  const home = $('#sec-home');
+  if (!store.get('ap.guideSeen', false) && home){
+    const w = document.createElement('div'); w.id = 'gdWelcome'; w.setAttribute('role', 'region'); w.setAttribute('aria-label', 'Welcome');
+    w.innerHTML = '<b>New to Pulse?</b><p>Take the two-minute tour, or open <b>Learn</b> any time for tutorials on every section and tool.</p><div class="nav" style="display:flex;gap:8px"><button class="gd-b pri" data-w="go">Start the tour</button><button class="gd-b ghost" data-w="no">Not now</button></div>';
+    w.addEventListener('click', e => {
+      const b = e.target.closest('[data-w]'); if (!b) return;
+      store.set('ap.guideSeen', true); w.remove();
+      if (b.dataset.w === 'go') AP.guide.start('start', 0);
+    });
+    const head = home.querySelector('.ch'); head ? head.after(w) : home.prepend(w);
+  }
+}
 
 /* ---------- Settings ---------- */
 function saveSet(){ store.set('ap.settings', S.set); }
@@ -2461,9 +2715,15 @@ function renderSettings(){
     : 'Show alerts as notifications from your browser, as well as on the page.';
   renderAlertSettings();
   $('#setCash').value = S.set.paperStart; $('#setConfirm').checked = !!S.set.confirmOrders;
-  const g = AP.guide?.progress?.(); $('#setLearnNote').textContent = g ? `You have finished ${g.done} of ${g.total} topics.` : '';
+  const g = guideProgress(); $('#setLearnNote').textContent = `You have finished ${g.done} of ${g.total} topics.`;
   $('#setExportRow').hidden = $('#setImportRow').hidden = !!SNAP;      // the shared copy cannot save or open files
-  if (SNAP){ $('#setSpeed').disabled = $('#setXc').disabled = true; }
+  // The shared copy has no live connection, and claude.ai's frame never allows browser notifications.
+  for (const id of ['#setSpeed', '#setXc', '#setNotify']) $(id).closest('.srow').hidden = !!SNAP;
+  // The shared copy says where its saved data came from, instead of describing feeds it does not have.
+  if (SNAP) $('#abData').textContent = `Everything here was saved from Pulse's live app on ${fDY.format(SNAP.savedAt)}, ${both(new Date(SNAP.savedAt))}, and does not update. It came from CNBC (quotes and charts), Nasdaq (company data, options, analyst ratings, the economic calendar and the stock list), the SEC (filings) and Google News, Bing News, Nasdaq, Seeking Alpha and other publishers (headlines). The live app streams prices as they trade.`;
+  if (!AP.broker) $('#abTrade').textContent = SNAP
+    ? "Pulse is for information only and is not investment advice. This shared copy has paper trading with pretend money only; real orders are placed only from Pulse's live app on your computer, through your own Alpaca account."
+    : 'Pulse is for information only and is not investment advice. Real buying and selling needs the brokerage module (broker.js), which is not loaded here.';
 }
 $('#feedPill').addEventListener('click', () => { if (S.viewTab !== 'settings') S.prevView = S.viewTab; setView('settings'); $('#st-live').scrollIntoView({block: 'start'}); });
 $('#setBtn').addEventListener('click', () => { setView(S.viewTab === 'settings' ? (S.prevView || 'home') : (S.prevView = S.viewTab, 'settings')); window.scrollTo(0, 0); });
@@ -2525,6 +2785,24 @@ async function exportBackup(){
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pulse-backup-' + new Date().toISOString().slice(0, 10) + '.json';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+// What each saved key must hold. A restore writes only keys on this list whose value has the right type.
+const BACKUP_KEYS = {
+  'ap.watch': v => Array.isArray(v) && v.every(s => typeof s === 'string' && SYM_OK.test(s)), 'ap.meta': isObj, 'ap.lines': isObj, 'ap.draw': isObj,
+  'ap.iv': isObj, 'ap.ov': isObj, 'ap.collapsed': isObj, 'ap.settings': isObj, 'ap.multi': isObj, 'ap.paper': isObj, 'ap.layout': isObj, 'ap.layouts': isObj,
+  'ap.guideDone': isObj, 'ap.lineTold': isObj, 'ap.earnTold': isObj, 'ap.range': v => RANGES.includes(v), 'ap.mode': v => typeof v === 'string',
+  'ap.view': v => typeof v === 'string', 'ap.sym': v => typeof v === 'string' && SYM_OK.test(v), 'ap.pfPeriod': v => typeof v === 'string',
+  'ap.vol': v => typeof v === 'boolean', 'ap.vp': v => typeof v === 'boolean', 'ap.rsiP': v => typeof v === 'boolean', 'ap.macdP': v => typeof v === 'boolean',
+  'ap.ext': v => typeof v === 'boolean', 'ap.guideSeen': v => typeof v === 'boolean', 'ap.alertSeen': Number.isFinite};
+function checkBackup(local){
+  const good = {}, skipped = [];
+  for (const [k, v] of Object.entries(local)){
+    let val, ok = typeof v === 'string' && !!BACKUP_KEYS[k];
+    if (ok) try{ val = JSON.parse(v); ok = BACKUP_KEYS[k](val); }catch{ ok = false; }
+    if (ok) good[k] = v; else skipped.push(k);
+  }
+  return {good, skipped};
+}
+AP.checkBackup = checkBackup;
 function importBackup(input){
   const f = input.files?.[0], msg = $('#msgImport'); if (!f) return;
   const r = new FileReader();
@@ -2532,12 +2810,15 @@ function importBackup(input){
     try{
       const d = JSON.parse(r.result);
       // Backups saved before the app was renamed say AlphaPulse; they still load.
-      if (!['Pulse', 'AlphaPulse'].includes(d.app) || !d.local || typeof d.local !== 'object') throw new Error('not a backup');
-      for (const k of AP_KEYS()) localStorage.removeItem(k);
-      for (const [k, v] of Object.entries(d.local)) if (k.startsWith('ap.') && typeof v === 'string') localStorage.setItem(k, v);
-      if (d.server && Array.isArray(d.server.watch)) await fetch('/api/state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(d.server)});
-      msg.className = 'smsg up'; msg.textContent = 'Backup restored. Reloading…'; setTimeout(() => location.reload(), 800);
-    }catch{ msg.className = 'smsg down'; msg.textContent = 'That file is not a Pulse backup, so nothing was changed.'; }
+      if (!['Pulse', 'AlphaPulse'].includes(d.app) || !isObj(d.local)) throw new Error('not a backup');
+      const {good, skipped} = checkBackup(d.local);
+      if (!Object.keys(good).length) throw new Error('nothing usable');
+      for (const k of AP_KEYS()) if (k !== 'ap.__user') localStorage.removeItem(k);
+      for (const [k, v] of Object.entries(good)) localStorage.setItem(k, v);
+      if (isObj(d.server) && Array.isArray(d.server.watch)) await fetch('/api/state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(d.server)});
+      msg.className = 'smsg up'; msg.textContent = `Backup restored${skipped.length ? `, except ${skipped.length} damaged or unknown item${skipped.length === 1 ? '' : 's'} (${skipped.join(', ')})` : ''}. Reloading…`;
+      setTimeout(() => location.reload(), skipped.length ? 2500 : 800);
+    }catch{ msg.className = 'smsg down'; msg.textContent = 'That file is not a usable Pulse backup, so nothing was changed.'; }
     input.value = '';
   };
   r.readAsText(f);
@@ -2580,17 +2861,18 @@ syncState();
 loadServerAlerts();
 Object.assign(AP, {S, $, esc, store, getJSON, cached, fetchMarket, select, usd, money, pct, pp, cls, sgn, vol, both, mkt, saveState, toast, SNAP, fLocalD, isoDay, ymd, setCollapsed, renderWl, fT, fDY, setH});
 loadMarketNews();
-if (window.PulseGuide) AP.guide = window.PulseGuide(AP);
 if (window.PulseBroker) AP.broker = window.PulseBroker(AP);
 AP.portfolio = window.PulsePortfolio ? window.PulsePortfolio(AP) : null;
-if (!AP.portfolio){ ['sec-pf-sum', 'sec-pf-perf', 'sec-pf-alloc', 'sec-pf-hold', 'sec-pf-income', 'sec-orders'].forEach(id => $('#' + id)?.remove()); $('#pfTab')?.remove(); if (S.viewTab === 'portfolio') setView('trade'); }
+if (!AP.portfolio){ ['sec-pf-sum', 'sec-pf-perf', 'sec-pf-alloc', 'sec-pf-hold', 'sec-pf-income', 'sec-orders'].forEach(id => $('#' + id)?.remove()); $('#pfTab')?.remove(); if (S.viewTab === 'portfolio') setView('trade');
+  $('#setStart option[value="portfolio"]')?.remove(); if (S.set.startView === 'portfolio') S.set.startView = 'trade'; }
+guideSetup();
 if (window.PulseWorkspace) AP.workspace = window.PulseWorkspace(AP);
 })();
 </script>
 <script>
 /* Markets overview, paper trading, company, options chain and screener. */
 (() => {
-const {S, $, esc, getJSON, cached, select, usd, money, pct, pp, cls, sgn, vol, mkt, saveState, SNAP, fLocalD, isoDay} = AP;
+const {S, $, esc, getJSON, cached, select, usd, money, pct, pp, cls, sgn, vol, mkt, saveState, SNAP, fLocalD, isoDay, both, fDY, canOpen, LIVE_ONLY} = AP;
 const cap = n => !n ? '—' : n >= 1e12 ? '$' + (n/1e12).toFixed(2) + 'T' : n >= 1e9 ? '$' + (n/1e9).toFixed(1) + 'B' : '$' + (n/1e6).toFixed(0) + 'M';
 const big = n => n == null ? '—' : (n < 0 ? '−' : '') + cap(Math.abs(n));
 const wait = '<div class="none">Loading…</div>';
@@ -2608,11 +2890,16 @@ function renderMarket(){
   $('#mkIdx').innerHTML = mk.indexes.map(x => {
     const y = x.symbol === 'US10Y';
     return `<div class="stat"><span>${esc(x.name)}</span><b class="num">${y ? x.price.toFixed(3) + '%' : money(x.price)}</b><span class="num ${cls(x.changePct)}">${pct(x.changePct)}${x.symbol === '.VIX' ? ' · higher means more fear' : ''}</span></div>`; }).join('');
+  // In the shared copy a ticker that isn't saved can't open, so it shows as a plain tile with the reason.
+  const tag = (sym, cl, title, inner, style = '') => canOpen(sym) ? `<button class="${cl}" data-sym="${esc(sym)}"${style}${title ? ` title="${esc(title)}"` : ''}>${inner}</button>`
+    : `<div class="${cl} nolink"${style} title="${esc((title ? title + '. ' : '') + LIVE_ONLY)}">${inner}</div>`;
   $('#mkHeat').innerHTML = [...mk.sectors].sort((a, b) => b.changePct - a.changePct).map(x => {
     const a = Math.min(.55, Math.abs(x.changePct) / 3 * .5 + .08), c = x.changePct > 0 ? `rgba(52,211,153,${a})` : x.changePct < 0 ? `rgba(248,113,113,${a})` : 'transparent';
-    return `<button class="hcell" data-sym="${esc(x.symbol)}" style="background:${c}" title="${esc(x.name)} sector fund (${esc(x.symbol)})"><b>${esc(x.name)}</b><span class="num">${pct(x.changePct)}</span></button>`; }).join('');
-  const list = (rows, vols) => rows.length ? rows.map(r => `<button class="mover" data-sym="${esc(r.symbol)}"><span style="color:inherit;font-size:inherit"><b>${esc(r.symbol)}</b><span>${esc(r.name)}</span></span><span class="r num"><b class="${cls(r.changePct)}">${pct(r.changePct)}</b><span>${vols ? vol(r.volume) + ' shares' : usd(r.price)}</span></span></button>`).join('') : '<div class="none">No data.</div>';
+    return tag(x.symbol, 'hcell', `${x.name} sector fund (${x.symbol})`, `<b>${esc(x.name)}</b><span class="num">${pct(x.changePct)}</span>`, ` style="background:${c}"`); }).join('');
+  const list = (rows, vols) => rows.length ? rows.map(r => tag(r.symbol, 'mover', '', `<span style="color:inherit;font-size:inherit"><b>${esc(r.symbol)}</b><span>${esc(r.name)}</span></span><span class="r num"><b class="${cls(r.changePct)}">${pct(r.changePct)}</b><span>${vols ? vol(r.volume) + ' shares' : usd(r.price)}</span></span>`)).join('') : '<div class="none">No data.</div>';
   $('#mkGain').innerHTML = list(mk.gainers); $('#mkLose').innerHTML = list(mk.losers); $('#mkAct').innerHTML = list(mk.active, true);
+  const ml = $('#mkLive'); ml.hidden = !SNAP;
+  if (SNAP) ml.textContent = `In this shared copy only the saved tickers (${Object.keys(SNAP.quotes).join(', ')}) open; the other funds and stocks here open in the live app.`;
 }
 setInterval(() => { if (!SNAP && !document.hidden && S.viewTab === 'markets' && mkt(S.q[S.sym]) !== 'closed') loadMarket(); }, 60000);
 
@@ -2635,7 +2922,12 @@ function renderCompany(){
   }
   if (d.financials?.length){
     const top = Math.max(...d.financials.map(f => f.revenue || 0)) || 1;
-    h += `<div class="sub2" style="margin-top:16px">Quarterly results</div><div class="scroll"><table class="rs num"><tr><th>Quarter ending</th><th>Revenue</th><th>Net income</th><th>Profit margin</th><th style="width:30%">Revenue</th></tr>${d.financials.map(f =>
+    // The results source can trail the earnings calendar by a quarter: say so when a newer quarter has been reported.
+    const md = x => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(x || ''); return m ? Date.UTC(+m[3], m[1] - 1, +m[2]) : 0; };
+    const last = d.financials.reduce((a, f) => md(f.period) > md(a.period) ? f : a, d.financials[0]);
+    const newest = (d.earnings || []).reduce((a, e) => md(e.reported) > md(a?.reported) ? e : a, null);
+    const behind = newest && md(last.period) && md(newest.reported) - md(last.period) > 80 * 864e5;
+    h += `<div class="sub2" style="margin-top:16px">Quarterly results <span class="muted" style="font-weight:400">· latest available</span></div>${behind ? `<p class="note" style="margin:2px 0 8px">The ${esc(newest.quarter)} quarter, reported ${esc(newest.reported)}, isn't in this source yet; its newest quarter ends ${esc(last.period)}.</p>` : ''}<div class="scroll"><table class="rs num"><tr><th>Quarter ending</th><th>Revenue</th><th>Net income</th><th>Profit margin</th><th style="width:30%">Revenue</th></tr>${d.financials.map(f =>
       `<tr><td>${esc(f.period)}</td><td>${big(f.revenue)}</td><td class="${cls(f.netIncome)}">${big(f.netIncome)}</td><td>${f.revenue && f.netIncome != null ? (f.netIncome / f.revenue * 100).toFixed(1) + '%' : '—'}</td><td><div class="meter"><i style="width:${(f.revenue || 0) / top * 100}%;background:var(--accent)"></i></div></td></tr>`).join('')}</table></div>`;
   }
   if (d.short?.length){ const s0 = d.short[0], s1 = d.short[1], ch = s1?.shares ? (s0.shares / s1.shares - 1) * 100 : null;
@@ -2659,8 +2951,12 @@ function renderOptions(){
   const atm = d.rows.reduce((a, r) => Math.abs(r.strike - d.price) < Math.abs(a.strike - d.price) ? r : a, d.rows[0]).strike;
   const n = v => v == null ? '—' : money(v), i = v => v == null ? '—' : Math.round(v).toLocaleString();
   const pickd = AP.paper.selected(), isSel = (r, right) => pickd && pickd.sym === sym && pickd.exp === d.expiry && pickd.strike === r.strike && pickd.right === right;
-  const side = (r, right) => { const o = right === 'C' ? r.call : r.put, c = `class="pk ${isSel(r, right) ? 'sel' : ''}" data-opt="${right}" data-k="${r.strike}"`;
-    return `<td ${c}>${n(o.bid)}</td><td ${c}>${n(o.ask)}</td><td ${c}>${n(o.last)}</td><td ${c}>${i(o.volume)}</td><td ${c}>${i(o.openInterest)}</td>`; };
+  // A crossed quote (bid above ask) is out of date, as many are after the close; a locked one has bid equal to ask.
+  let crossed = 0;
+  const side = (r, right) => { const o = right === 'C' ? r.call : r.put, two = o.bid != null && o.ask != null && o.bid > 0;
+    const x = two && o.bid > o.ask, l = two && o.bid === o.ask; if (x) crossed++;
+    const c = `class="pk ${isSel(r, right) ? 'sel' : ''}" data-opt="${right}" data-k="${r.strike}"${x ? ' title="Crossed quote: the bid is above the ask, so it is out of date"' : l ? ' title="Locked quote: the bid equals the ask"' : ''}`;
+    return `<td ${c}>${x ? '<span class="warnc" aria-label="Crossed quote">⚠</span> ' : ''}${n(o.bid)}</td><td ${c}>${n(o.ask)}</td><td ${c}>${n(o.last)}</td><td ${c}>${i(o.volume)}</td><td ${c}>${i(o.openInterest)}</td>`; };
   const tile = (l, v, sub) => `<div class="stat"><span>${l}</span><b class="num">${v}</b><span class="num">${sub}</span></div>`;
   const st = d.stats; let top = '';
   if (st && (st.callVolume || st.putVolume)){
@@ -2674,7 +2970,14 @@ function renderOptions(){
   box.innerHTML = `${top}<table class="rs num" style="min-width:720px"><tr><th colspan="5" style="text-align:center">Calls</th><th class="mid">Strike</th><th colspan="5" style="text-align:center">Puts</th></tr>
     <tr><th>Bid</th><th>Ask</th><th>Last</th><th>Volume</th><th>Open int.</th><th class="mid">${esc(fLocalD.format(isoDay(d.expiry)))}</th><th>Bid</th><th>Ask</th><th>Last</th><th>Volume</th><th>Open int.</th></tr>
     ${d.rows.map(r => `<tr class="${r.strike === atm ? 'atm' : ''}">${side(r, 'C')}<td class="mid">${usd(r.strike)}</td>${side(r, 'P')}</tr>`).join('')}</table>
-    <p class="note">Tap a call or put to load it into the paper-trading ticket above; orders there fill at these live bid and ask prices. The highlighted row is the strike nearest the share price (${usd(d.price)}). Prices are per share; one contract covers 100 shares. Totals cover ${d.allStrikes ? 'every strike' : 'the strikes near the price'} for this expiry.</p>`;
+    <p class="note">${opWhen(d)}${crossed ? `<span class="warnc">⚠</span> marks ${crossed} crossed quote${crossed === 1 ? '' : 's'}: the bid is above the ask, which means the quote is out of date. ` : ''}Tap a call or put to load it into the paper-trading ticket above. ${SNAP ? 'Orders there fill at these saved prices.' : 'Orders there fill at the ask to buy or the bid to sell, from a current quote, during market hours (9:30 AM to 4:00 PM ET).'} The highlighted row is the strike nearest the share price (${usd(d.price)}). Prices are per share; one contract covers 100 shares. Totals cover ${d.allStrikes ? 'every strike' : 'the strikes near the price'} for this expiry.</p>`;
+}
+// When the chain's quotes were taken (the server sends asOf; older snapshots only have their save time), and a
+// warning when that was outside regular hours, when option quotes stop updating.
+function opWhen(d){
+  const t = d.asOf || (SNAP ? SNAP.savedAt : 0); if (!t) return '';
+  const off = d.status ? d.status !== 'REG_MKT' : !!SNAP;
+  return `Quotes as of ${esc(fDY.format(t))}, ${esc(both(new Date(t)))}${off ? ', outside regular hours, so some may be stale' : ''}. `;
 }
 function loadOptions(expiry){
   const sym = S.sym; if (!expiry) renderOptions();
@@ -2701,11 +3004,10 @@ async function runScreen(){
     const d = await getJSON('/api/screener?' + q); if (seq !== scSeq) return;
     const sel = $('#scSector');
     if (sel.options.length < 2) sel.insertAdjacentHTML('beforeend', d.sectors.map(x => `<option>${esc(x)}</option>`).join(''));
-    $('#scNote').textContent = `${d.total.toLocaleString()} match${d.total === 1 ? '' : 'es'}${d.total > d.rows.length ? `, showing the first ${d.rows.length}` : ''}`;
     const rows = d.rows.slice(0, matchMedia('(max-width:820px)').matches ? 15 : 50);
     $('#scNote').textContent = `${d.total.toLocaleString()} match${d.total === 1 ? '' : 'es'}${d.total > rows.length ? `, showing the first ${rows.length}` : ''}`;
     box.innerHTML = rows.length ? `<table class="rs num"><tr><th>Stock</th><th>Price</th><th>Today</th><th>Company value</th><th>Volume</th><th>Sector</th></tr>${rows.map(r =>
-      `<tr data-sym="${esc(r.symbol)}"><td>${esc(r.symbol)}<span class="k">${esc(r.name)}</span></td><td>${usd(r.price)}</td><td>${pp(r.changePct)}</td><td>${cap(r.cap)}</td><td>${vol(r.volume)}</td><td style="white-space:normal">${esc(r.sector || '—')}</td></tr>`).join('')}</table>
+      `<tr ${canOpen(r.symbol) ? `data-sym="${esc(r.symbol)}"` : `class="nolink" title="${esc(LIVE_ONLY)}"`}><td>${esc(r.symbol)}<span class="k">${esc(r.name)}</span></td><td>${usd(r.price)}</td><td>${pp(r.changePct)}</td><td>${cap(r.cap)}</td><td>${vol(r.volume)}</td><td style="white-space:normal">${esc(r.sector || '—')}</td></tr>`).join('')}</table>
       <p class="note">Covers US-listed companies worth $2 billion or more. Quotes are live and refresh about once a minute.</p>` : '<div class="none">Nothing matches those filters.</div>';
   }catch{ if (seq === scSeq) box.innerHTML = '<div class="none">Could not load the stock list right now.</div>'; }
 }
@@ -2724,6 +3026,7 @@ AP.onSelect.push(() => viewLoad(S.viewTab));
 AP.onView.push(viewLoad);
 AP.onLive.push(() => { if (S.viewTab === 'research') renderCompany(); });
 viewLoad(S.viewTab);
+AP.started = true;                                    // past start-up: later errors don't show the reset banner
 })();
 </script>
 </body>
