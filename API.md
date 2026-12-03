@@ -139,10 +139,46 @@ release happens (the Nasdaq calendar is asked for the next day, because it answe
 `{results: [{symbol, name, exchange}]}`. In the shared copy, search reads `snap/symbols.json` and marks the
 saved tickers.
 
+## World
+
+### `GET /api/world?part=<part>[&cat=<area>]`
+
+World's data, built by `world.py` and drawn by `world.js`. Every reply has `asOf` and `age`. A reply that gathers
+several sources lists the ones that did not answer in `failed: [name]`, and the page shows the rest; the page
+itself writes `{failed: true}` for a request that failed outright, so `failed === true` and a list mean different
+things. An unknown part or area answers 400. Replies are cached for the time shown.
+
+| `part` | Cached | Reply |
+| --- | --- | --- |
+| `drivers` | 5 min | `{themes: [Theme], stories, feeds, answered}`: the last 24 hours of headlines from every feed, sorted into themes, busiest first |
+| `prices` | 15 s | `{groups: [{id, name, rows: [Price]}], spreads: [{name, bp}], missing: [symbol]}` |
+| `econ` | 30 min | `{indicators: [Figure], world: [{country, growth, growthYear, inflation, inflationYear}], failed}` |
+| `odds` | 2 min | `{markets: [Market], failed}` |
+| `news` | 2 min | with `cat`: `{cat, name, about, items: [Item], feeds: [{name, ok, count}], assets: [Move], cats: [{id, name, about}]}` |
+| `calendar` | 30 min | `{fed: [{date, title, detail, link}], macro: [macro event], earnings: [{date, symbol, name, cap, when, eps, ests}], ipos: [{date, symbol, name, exchange, price, shares, value, status}], failed}` |
+| `trends` | 10 min | `{lists: [{id, name, about, home, ok, rows: [{title, link, detail?, note?, symbol?, time?}]}]}` |
+| `hazards` | 10 min | `{events: [{kind, title, place, detail, level, time, link, mag?, current}], failed}` |
+| `sources` | none | `{feeds: [{name, cat, ok, count, checked}], data: [{name, group, what, home, ok, checked}], skipped: [{name, why}]}` |
+
+- `Theme`: `{id, name, about, count, prev, share, items: [Item] (top 6), assets: [Move]}`. `count` and `prev` are
+  stories in the last 24 hours and the 24 before; `share` is the percent of the day's stories.
+- `Move`: `{symbol, name, changePct, bp?, open?}`. `bp` is a yield's change in basis points; `open` marks a fund the
+  page can open as a stock.
+- `Price`: `{symbol, name, unit, price, change, changePct, time, status, bp?, open?}`, from CNBC. Group ids:
+  `futures world yields energy metals farm fx crypto funds`.
+- `Figure`: `{group, name, value, shown, prev, prevShown, period, prevPeriod, source, link, about, note}`. `shown`
+  is the value as text; `note` says when a figure is older than the newest month (a month with nothing to compare).
+- `Market`: `{venue: "Kalshi" | "Polymarket", group, title, when, link, volume24h, ends, outcomes: [{name, chance,
+  move}]}`. `chance` is 0 to 100 and `move` the change in points over a day. Kalshi `volume24h` counts contracts,
+  Polymarket's dollars. Kalshi's "above" contracts are turned into ranges that add up to 100, the likeliest three
+  shown.
+- `level` in hazards is `green yellow orange red`. Areas (`cat`): `world defense politics policy economy tech
+  media consumer autos energy finance health industrials materials realestate crypto`.
+
 ## The shared copy's files
 
 `make_share.py --split` writes `share/Pulse.html` with `window.PULSE_SNAPSHOT = {savedAt, split: 2, quotes,
-data, reads, spark, dir}` and, in `share/snap/`:
+data, reads, spark, dir, world}` and, in `share/snap/`:
 
 | File | Holds | Loaded when |
 | --- | --- | --- |
@@ -150,6 +186,7 @@ data, reads, spark, dir}` and, in `share/snap/`:
 | `<T>.<range>.json` | one chart range | that range is drawn, in the main or a side-by-side chart |
 | `<T>.more.json` | company, options | Research or Trade opens |
 | `symbols.json` | every US-listed symbol, `[symbol, name, exchange]` | the first search |
+| `world.json` | every World part, as `world:<part>`, and each area's news, as `world:news:<area>` (40 headlines each) | World opens |
 
-Each data file is `{data: {"<kind>:<symbol>[:<range>]": reply}}`. The writer refuses to save any data kind not
+Each data file is `{data: {"<kind>:<symbol>[:<range>]": reply}}` (World's: `{data: {"world:<part>[:<area>]": reply}}`). The writer refuses to save any data kind not
 in this list, and any field named like personal data (cost, position, alert, key, token, account and the like).

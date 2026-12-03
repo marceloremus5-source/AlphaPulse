@@ -26,6 +26,7 @@ import broker
 import recurring
 import accounts
 import feed
+import world
 import html as htmllib
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
@@ -133,13 +134,15 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 SYM_RE = re.compile(r"^[A-Z0-9.\-]{1,12}$")
 # The shared copy's data files (make_share.py --split): <T>.json, <T>.<range>.json, <T>.more.json and symbols.json.
-SNAP_FILE_RE = re.compile(r"^([A-Z0-9][A-Z0-9.\-]{0,15}(\.more)?|symbols)$")
+SNAP_FILE_RE = re.compile(r"^([A-Z0-9][A-Z0-9.\-]{0,15}(\.more)?|symbols|world)$")
 NASDAQ = "https://api.nasdaq.com/api/"
 
 _cache = {}
 _lock = threading.Lock()
 _log_lock = threading.Lock()
 _nasdaq_gate = threading.BoundedSemaphore(3)
+_google_gate = threading.BoundedSemaphore(2)       # Google News answers "too many requests" to bursts
+GOOGLE_NEWS = "https://news.google.com/"
 _pool = ThreadPoolExecutor(max_workers=12)
 _news_pool = ThreadPoolExecutor(max_workers=10)     # feeds only, so they never wait behind other work
 _last_hit = [time.time()]                           # when a page last asked for data
@@ -196,8 +199,9 @@ def fetch(url, ttl, timeout=10, ua=None):
             "User-Agent": ua or UA, "Accept": "application/json, application/rss+xml, application/xml, text/xml, */*"})
         try:
             limit = max(2 * timeout, 20)               # whole-response deadline, on top of the per-read timeout
-            if url.startswith(NASDAQ):               # this source drops requests that arrive in a burst
-                with _nasdaq_gate:
+            gate = _nasdaq_gate if url.startswith(NASDAQ) else _google_gate if url.startswith(GOOGLE_NEWS) else None
+            if gate:                                 # these sources drop or refuse requests that arrive in a burst
+                with gate:
                     with urllib.request.urlopen(req, timeout=timeout) as r:
                         body = read_within(r, limit)
             else:
@@ -2263,7 +2267,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path.startswith("/snap/") and u.path.endswith(".json") and SNAP_FILE_RE.match(u.path[6:-5]):
                 with open(os.path.join(ROOT, "share", "snap", u.path[6:]), "rb") as f:
                     return self.send(200, f.read(), "application/json")
-            if u.path in ("/paper.js", "/guide.js", "/broker.js", "/portfolio.js", "/workspace.js"):
+            if u.path in ("/paper.js", "/guide.js", "/broker.js", "/portfolio.js", "/workspace.js", "/world.js"):
                 with open(os.path.join(ROOT, u.path[1:]), "rb") as f:
                     return self.send(200, f.read(), "text/javascript; charset=utf-8")
             if u.path == "/api/quotes":
@@ -2284,6 +2288,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(alerts_view(int(arg("since")) if arg("since").isdigit() else 0))
             if u.path == "/api/market":
                 return self.json(market())
+            if u.path == "/api/world":
+                if not world.valid(arg("part"), arg("cat")):
+                    return self.json({"error": "unknown part"}, 400)
+                return self.json(world.reply(arg("part"), arg("cat")))
             if u.path == "/api/screener":
                 return self.json(screener(qs))
             if u.path == "/api/options":
@@ -2369,6 +2377,9 @@ def reveal_keys():
     broker.ensure_template()
     subprocess.Popen(["open", "-R", broker.KEYS_PATH])     # shows the keys file in Finder
     return {"ok": True}
+
+
+world.use(sys.modules[__name__])        # the World view's sources share this module's cache, feed reader and quotes
 
 
 if __name__ == "__main__":

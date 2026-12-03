@@ -361,7 +361,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     <button class="learn" id="setBtn" aria-label="Settings" title="Settings"><span aria-hidden="true" style="color:var(--accent);font-size:15px">⚙</span> <span class="wd">Settings</span></button>
   </div>
 </header>
-<nav class="views" id="views" aria-label="Sections"><div class="vin"><button data-view="home">Home</button><button data-view="stock">Stock</button><button data-view="trade">Trade</button><button data-view="portfolio" id="pfTab">Portfolio</button><button data-view="markets">Markets</button><button data-view="research">Research</button></div></nav>
+<nav class="views" id="views" aria-label="Sections"><div class="vin"><button data-view="home">Home</button><button data-view="stock">Stock</button><button data-view="trade">Trade</button><button data-view="portfolio" id="pfTab">Portfolio</button><button data-view="markets">Markets</button><button data-view="world">World</button><button data-view="research">Research</button></div></nav>
 
 <div class="wrap">
   <div class="banner" id="banner"></div>
@@ -410,7 +410,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     <section class="card" id="st-general">
       <div class="ch"><h2>General</h2><small>Settings are saved in this browser</small></div>
       <div class="srow"><div class="lbl"><b>Start on</b><span>The view Pulse opens with.</span></div>
-        <select id="setStart"><option value="home">Home</option><option value="last">The view I used last</option><option value="stock">Stock</option><option value="trade">Trade</option><option value="portfolio">Portfolio</option><option value="markets">Markets</option><option value="research">Research</option></select></div>
+        <select id="setStart"><option value="home">Home</option><option value="last">The view I used last</option><option value="stock">Stock</option><option value="trade">Trade</option><option value="portfolio">Portfolio</option><option value="markets">Markets</option><option value="world">World</option><option value="research">Research</option></select></div>
       <div class="srow"><div class="lbl"><b>Show my local time</b><span>Times are always shown in US Eastern time; this adds your own time beside them when it differs.</span></div>
         <label class="sw"><input type="checkbox" id="setLocal" aria-label="Show my local time"><i></i></label></div>
     </section>
@@ -488,7 +488,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     </section>
     <section class="card" id="st-about">
       <div class="ch"><h2>About Pulse</h2></div>
-      <p class="about" id="abData">Quotes come from CNBC's real-time feed and are checked against Nasdaq. With an Alpaca account connected, Pulse also streams trades from Alpaca (IEX on the free plan, every US exchange on the paid plan) and uses whichever price is newer; each price shows its source. Charts come from CNBC; company data, options, analyst ratings, the economic calendar and the stock list from Nasdaq; filings from the SEC; headlines from Google News, Bing News, Nasdaq, Seeking Alpha and the publishers listed under Market news.</p>
+      <p class="about" id="abData">Quotes come from CNBC's real-time feed and are checked against Nasdaq. With an Alpaca account connected, Pulse also streams trades from Alpaca (IEX on the free plan, every US exchange on the paid plan) and uses whichever price is newer; each price shows its source. Charts come from CNBC; company data, options, analyst ratings, the economic calendar and the stock list from Nasdaq; filings from the SEC; headlines from Google News, Bing News, Nasdaq, Seeking Alpha and the publishers listed under Market news. The World view reads over 100 free news feeds from publishers, governments and central banks; figures from the Bureau of Labor Statistics, the New York Fed, Freddie Mac, the Treasury and the World Bank; odds from Kalshi and Polymarket; and alerts from USGS, GDACS and the National Hurricane Center. Its Sources panel lists every one.</p>
       <p class="about" id="abTrade">Pulse is for information only and is not investment advice. Real orders go only through your own Alpaca account, which you connect in the Trade view.</p>
       <p class="about" id="acLegal" hidden><a href="/terms" target="_blank" rel="noopener">Terms of Service</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/disclaimer" target="_blank" rel="noopener">Investment disclaimer</a></p>
     </section>
@@ -670,7 +670,57 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;margin-top:8px}
     <section class="card"><div class="ch"><h2><span class="up">↗</span> Watchlist gainers</h2><small>Today</small></div><div id="gain"></div></section>
     <section class="card"><div class="ch"><h2><span class="down">↘</span> Watchlist drops</h2><small>Today</small></div><div id="drop"></div></section>
   </div>
-  <footer>Quotes: CNBC market data · Fundamentals, options &amp; analyst data: Nasdaq · Headlines: Google News. For information only, not investment advice.</footer>
+
+  <!-- World: filled by world.js, which loads the first time this view opens -->
+  <section class="card wsec" id="sec-wdrivers" data-sec>
+    <div class="ch"><h2>What's driving markets</h2><small id="wdNote">The themes in the last day's news, from over 100 sources</small></div>
+    <div id="wDrivers"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-wprices" data-sec>
+    <div class="ch"><h2>Prices around the world</h2><small id="wpNote">Futures, world stocks, yields, commodities, currencies and crypto</small></div>
+    <div id="wPrices"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-wodds" data-sec>
+    <div class="ch"><h2>Prediction markets</h2><small id="woNote">What traders betting real money expect from the Fed, the economy, politics and world events</small></div>
+    <div id="wOdds"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-wecon" data-sec>
+    <div class="ch"><h2>The economy in numbers</h2><small id="weNote">The latest official US figures, and growth and inflation around the world</small></div>
+    <div id="wEcon"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-wnews" data-sec>
+    <div class="ch"><h2>News by area</h2><small id="wnNote">World affairs, war, politics, policy and every sector, from publishers, governments and central banks</small></div>
+    <div class="chips" id="wnCats" role="group" aria-label="Choose an area"></div>
+    <div id="wnHead"></div>
+    <div class="feeds" id="wnFeeds"></div>
+    <div class="chips" id="wnChips" role="group" aria-label="Filter by publisher"></div>
+    <div class="news" id="wNews"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-wcal" data-sec>
+    <div class="ch"><h2>Coming up</h2><small id="wcNote">Fed meetings, economic releases, big-company earnings and IPOs</small></div>
+    <div id="wCal"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-wtrends" data-sec>
+    <div class="ch"><h2>Internet trends</h2><small id="wtNote">What people are searching, reading, discussing and building</small></div>
+    <div id="wTrends"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-whaz" data-sec>
+    <div class="ch"><h2>Disasters and storms</h2><small id="whNote">Earthquakes, storms, floods, volcanoes and wildfires that can hit supply chains and insurers</small></div>
+    <div id="wHaz"><div class="none">Loading…</div></div>
+  </section>
+
+  <section class="card wsec" id="sec-wsrc" data-sec>
+    <div class="ch"><h2>World's sources</h2><small id="wsNote">Every feed and data source, and whether it answered</small></div>
+    <div id="wSrc"><div class="none">Loading…</div></div>
+  </section>
+  <footer>Quotes: CNBC market data · Fundamentals, options &amp; analyst data: Nasdaq · Headlines: Google News · World: over 100 public news feeds, US and world agencies, Kalshi and Polymarket. For information only, not investment advice.</footer>
 </div>
 <div id="toasts" aria-live="polite"></div>
 <button id="toTop" type="button" hidden aria-label="Back to the top and search"><span aria-hidden="true">↑</span> Search</button>
@@ -840,6 +890,8 @@ function snapGet(url){
   if (p === '/api/quotes'){ const syms = g('symbols').split(',');
     return {quotes: syms.map(s => SNAP.quotes[s]).filter(Boolean).map(q => ({...q})), missing: syms.filter(s => !SNAP.quotes[s])}; }
   if (p === '/api/search') return {results: snapSearch(g('q'))};
+  if (p === '/api/world'){ const w = SNAP.data['world:' + g('part') + (g('cat') ? ':' + g('cat') : '')];
+    if (!w) throw new Error('Not in snapshot'); return w; }
   const d = SNAP.data[p.slice(5) + ':' + g('symbol') + (p === '/api/chart' ? ':' + g('range') : '')];
   if (!d) throw new Error('Not in snapshot');
   return d;
@@ -875,6 +927,7 @@ function snapDirName(sym){ const r = (snapDir || []).find(x => x[0] === sym); re
 const snapFiles = new Map();
 function snapFile(u){
   const sym = u.searchParams.get('symbol'), p = u.pathname;
+  if (p === '/api/world') return SNAP.split && SNAP.world ? 'world' : null;     // all of World in one file
   if (!SNAP.split || !sym || !SNAP.quotes[sym]) return null;
   if (SNAP.split === 2){
     if (p === '/api/chart') return sym + '.' + u.searchParams.get('range');
@@ -2404,7 +2457,7 @@ document.addEventListener('click', e => {
   if (t.dataset.move) return moveWatch(t.closest('[data-row]').dataset.row, +t.dataset.move);
   if (t.dataset.sym){ $('#wlDrop').classList.remove('open'); closeResults();
     if (!canOpen(t.dataset.sym)) return toast(`${t.dataset.sym} isn't saved in this shared copy. Every stock opens in Pulse's live app.`);
-    const go = !!t.closest('#rel,#sec-markets,#sec-screener,#sec-movers,#sec-home,#wlDrop'); select(t.dataset.sym); if (go){ setView('stock'); window.scrollTo({top: 0}); } return; }
+    const go = !!t.closest('#rel,#sec-markets,#sec-screener,#sec-movers,#sec-home,#wlDrop,.wsec'); select(t.dataset.sym); if (go){ setView('stock'); window.scrollTo({top: 0}); } return; }
   if (t.dataset.range) return setRange(t.dataset.range);
   if (t.dataset.mode) return setMode(t.dataset.mode);
   if (t.dataset.ov) return setOv(t.dataset.ov);
@@ -2497,11 +2550,13 @@ const paperApi = window.PulsePaper ? window.PulsePaper({$, esc, store, S, SNAP, 
   : {renderPaperLive(){}, paperSyms(){ return []; }, fills(){ return []; }, feed(){}, pick(){}, side(){}, selected(){ return null; }, reset(){}, summary(){ return null; }};
 const {renderPaperLive, paperSyms} = paperApi; AP.paper = paperApi;
 
-/* ---------- views: the page is split into four so nothing is a long scroll ---------- */
+/* ---------- views: the page is split into views so nothing is a long scroll ---------- */
 const VIEW = {'sec-chart': 'stock', 'sec-multi': 'stock', 'sec-outlook': 'stock', 'sec-rel': 'stock', 'sec-tech': 'stock',
   'sec-broker': 'trade', 'sec-orders': 'trade', 'sec-paper': 'trade', 'sec-options': 'trade',
   'sec-pf-sum': 'portfolio', 'sec-pf-perf': 'portfolio', 'sec-pf-alloc': 'portfolio', 'sec-pf-hold': 'portfolio', 'sec-pf-income': 'portfolio',
   'sec-markets': 'markets', 'sec-mnews': 'markets', 'sec-screener': 'markets', 'sec-movers': 'markets',
+  'sec-wdrivers': 'world', 'sec-wprices': 'world', 'sec-wodds': 'world', 'sec-wecon': 'world', 'sec-wnews': 'world',
+  'sec-wcal': 'world', 'sec-wtrends': 'world', 'sec-whaz': 'world', 'sec-wsrc': 'world',
   'sec-home': 'home', 'sec-settings': 'settings',
   'sec-company': 'research', 'sec-events': 'research', 'sec-why': 'research', 'sec-news': 'research', 'sec-prem': 'research'};
 function setView(v){
@@ -2520,6 +2575,18 @@ function setView(v){
   scheduleDraw();
 }
 AP.setView = setView; AP.VIEW = VIEW;
+// World (world.js) loads the first time its view opens, after start-up has finished filling AP.
+let worldP = null;
+function loadWorld(){
+  return worldP || (worldP = new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'world.js';
+    sc.onload = () => { try{ ok(AP.world = window.PulseWorld(AP)); }catch(e){ worldP = null; no(e); } };
+    sc.onerror = () => { worldP = null; sc.remove(); no(new Error('world.js')); };
+    document.head.append(sc);
+  }));
+}
+AP.onView.push(v => { if (v === 'world') loadWorld().then(w => w.show(),
+  () => { $('#wDrivers').innerHTML = '<div class="none">World could not be loaded right now. Open the view again in a moment.</div>'; }); });
 AP.onLive.push(renderPaperLive);
 
 /* ---------- Home: the day at a glance ---------- */
@@ -2625,7 +2692,7 @@ function renderHome(fresh){
   const g = guideProgress();
   setH($('#hmLearn'), `${g ? `<div class="fact"><span>You have finished ${g.done} of ${g.total} tutorial topics.${g.next ? ` Up next: <b>${esc(g.next.title)}</b> in ${esc(g.next.section)}.` : ''}</span></div>` : ''}
     <div class="hm-acts">${g?.next ? '<button class="btn buy" data-home="continue">Continue learning</button>' : ''}<button class="btn" data-home="tour">Take the 2-minute tour</button><button class="btn ghost" data-home="learn">All tutorials</button></div>
-    <div class="hm-acts"><button class="btn" data-home="search">Search a stock <span class="muted" style="margin-left:6px">/</span></button>${SNAP ? '' : '<button class="btn" data-home="screener">Stock screener</button>'}<button class="btn" data-home="markets">Markets</button><button class="btn" data-home="settings">Settings</button></div>`);
+    <div class="hm-acts"><button class="btn" data-home="search">Search a stock <span class="muted" style="margin-left:6px">/</span></button>${SNAP ? '' : '<button class="btn" data-home="screener">Stock screener</button>'}<button class="btn" data-home="markets">Markets</button><button class="btn" data-home="world">World</button><button class="btn" data-home="settings">Settings</button></div>`);
 }
 AP.onLive.push(() => renderHome());
 setInterval(() => { if (!document.hidden && S.viewTab === 'home') renderHome(); }, 30000);
@@ -2636,6 +2703,7 @@ $('#sec-home').addEventListener('click', e => {
   else if (a === 'news'){ setView('markets'); $('#sec-mnews').scrollIntoView({block: 'start'}); }
   else if (a === 'screener'){ setView('markets'); $('#sec-screener').scrollIntoView({block: 'start'}); }
   else if (a === 'markets') setView('markets');
+  else if (a === 'world') setView('world');
   else if (a === 'settings') setView('settings');
   else if (a === 'search'){ window.scrollTo(0, 0); $('#q').focus(); }
   else if (a === 'learn') AP.guide?.open();
@@ -2647,7 +2715,7 @@ $('#sec-home').addEventListener('click', e => {
 /* ---------- tutorials: guide.js (68 KB) loads only when Learn, a Guide button or a tour is opened ---------- */
 // An index of the tutorials [key, section title, sections with a Guide button, tutorial titles], so the page can place
 // the Guide buttons and count progress before guide.js is loaded. GuideIndex in tests/test_page_js.py keeps it in step with guide.js.
-const GUIDE_INDEX = [["start","Getting started",[],["A quick tour of Pulse","The five views","Is the data live?","Keyboard and quick moves","The shared copy of the app"]],["home","Home",["hm-hero"],["Market status and the indexes","Your watchlist at a glance","Paper account and what is coming up","Headlines and shortcuts"]],["settings","Settings",["st-general"],["Start page and time zone","Live data speed and the price check","Chart defaults","Alerts and notifications","Paper trading options","Tutorials and your data"]],["watch","Search, watchlist and alerts",[],["Find any stock","Build your watchlist","Organize the watchlist","Track your own cost","Price alerts","Move, volume and earnings alerts"]],["chart","The price chart",["sec-chart"],["Reading the price header","Time ranges","Intervals: 1 minute to monthly","Line or candles","Hover for exact values","Moving averages, EMA and Bollinger Bands","VWAP on the 1-day chart","Volume profile","Volume, RSI and MACD panels","Compare with the market","Zoom and pan","Trendlines","Fibonacci retracements","Price lines","Erasing and keeping drawings","Markers on the chart"]],["multi","Side-by-side charts",["sec-multi"],["Set up the charts","Reading and opening them"]],["outlook","Outlook scorecard",["sec-outlook"],["What the read means","The signals and their weights","The track record and its baseline","Using the scorecard sensibly"]],["rel","Relative strength",["sec-rel"],["Reading the table","Leads and lags","Jump to a peer"]],["tech","Trend, momentum and volume",["sec-tech"],["Distance from the averages","RSI and VWAP","Volume pace versus volume so far"]],["broker","Brokerage account",["sec-broker"],["Connecting your Alpaca account","Practice first, then real money","Reviewing and placing an order","Buying by dollar amount","Take-profit and stop-loss on a buy","Protecting shares you already own","Recurring buys, with your OK each time","Order types and how long they last","Cancelling, selling and limits"]],["paper","Paper trading",["sec-paper"],["Your practice account","Placing a stock order","Limit and stop orders","Stop-loss and take-profit","Managing positions","Your trade journal","Day trades and resetting","Your trades on the chart"]],["options","Options",["sec-options"],["Calls and puts in plain words","Reading the option chain","Bid, ask and the spread","Picking an expiry","Volume, open interest and unusual activity","The put/call ratio","Buying a call or put on paper","Reading the payoff diagram","Selling options and collateral","Building a spread","What happens at expiration","The implied move around earnings"]],["markets","Markets overview",["sec-markets"],["Indexes, VIX and the 10-year yield","The sector heatmap","Today's movers"]],["mnews","Market news",["sec-mnews"],["Where the headlines come from","Filtering by publisher"]],["screener","Stock screener",["sec-screener"],["Setting filters","Reading the results","Example screens"]],["movers","Watchlist movers",["sec-movers"],["Your gainers and drops"]],["company","Company",["sec-company"],["Company profile","Earnings and how the stock reacted","Quarterly results","Short interest"]],["events","Upcoming events",["sec-events"],["Earnings and dividend dates","What options and analysts expect","The macro calendar"]],["why","What's moving it",["sec-why"],["Headline themes","The numbers and the analysts"]],["news","Stock news and filings",["sec-news","sec-prem"],["Where the stories come from","Filtering by publisher","SEC filings","Barron's and MarketWatch"]]];
+const GUIDE_INDEX = [["start","Getting started",[],["A quick tour of Pulse","The views","Is the data live?","Keyboard and quick moves","The shared copy of the app"]],["home","Home",["hm-hero"],["Market status and the indexes","Your watchlist at a glance","Paper account and what is coming up","Headlines and shortcuts"]],["settings","Settings",["st-general"],["Start page and time zone","Live data speed and the price check","Chart defaults","Alerts and notifications","Paper trading options","Tutorials and your data"]],["watch","Search, watchlist and alerts",[],["Find any stock","Build your watchlist","Organize the watchlist","Track your own cost","Price alerts","Move, volume and earnings alerts"]],["chart","The price chart",["sec-chart"],["Reading the price header","Time ranges","Intervals: 1 minute to monthly","Line or candles","Hover for exact values","Moving averages, EMA and Bollinger Bands","VWAP on the 1-day chart","Volume profile","Volume, RSI and MACD panels","Compare with the market","Zoom and pan","Trendlines","Fibonacci retracements","Price lines","Erasing and keeping drawings","Markers on the chart"]],["multi","Side-by-side charts",["sec-multi"],["Set up the charts","Reading and opening them"]],["outlook","Outlook scorecard",["sec-outlook"],["What the read means","The signals and their weights","The track record and its baseline","Using the scorecard sensibly"]],["rel","Relative strength",["sec-rel"],["Reading the table","Leads and lags","Jump to a peer"]],["tech","Trend, momentum and volume",["sec-tech"],["Distance from the averages","RSI and VWAP","Volume pace versus volume so far"]],["broker","Brokerage account",["sec-broker"],["Connecting your Alpaca account","Practice first, then real money","Reviewing and placing an order","Buying by dollar amount","Take-profit and stop-loss on a buy","Protecting shares you already own","Recurring buys, with your OK each time","Order types and how long they last","Cancelling, selling and limits"]],["paper","Paper trading",["sec-paper"],["Your practice account","Placing a stock order","Limit and stop orders","Stop-loss and take-profit","Managing positions","Your trade journal","Day trades and resetting","Your trades on the chart"]],["options","Options",["sec-options"],["Calls and puts in plain words","Reading the option chain","Bid, ask and the spread","Picking an expiry","Volume, open interest and unusual activity","The put/call ratio","Buying a call or put on paper","Reading the payoff diagram","Selling options and collateral","Building a spread","What happens at expiration","The implied move around earnings"]],["markets","Markets overview",["sec-markets"],["Indexes, VIX and the 10-year yield","The sector heatmap","Today's movers"]],["mnews","Market news",["sec-mnews"],["Where the headlines come from","Filtering by publisher"]],["screener","Stock screener",["sec-screener"],["Setting filters","Reading the results","Example screens"]],["movers","Watchlist movers",["sec-movers"],["Your gainers and drops"]],["wdrivers","What's driving markets",["sec-wdrivers"],["Reading the themes","Using the themes sensibly"]],["wprices","Prices around the world",["sec-wprices"],["Reading the board","The yield curve"]],["wodds","Prediction markets",["sec-wodds"],["Reading the odds","How far to trust them"]],["wecon","The economy in numbers",["sec-wecon"],["The US figures","Growth around the world"]],["wnews","News by area",["sec-wnews"],["Choosing an area","Reading and filtering"]],["wcal","Coming up",["sec-wcal"],["Reading the calendar"]],["wtrends","Internet trends",["sec-wtrends"],["The lists","A word of caution"]],["whaz","Disasters and storms",["sec-whaz"],["Reading the alerts"]],["wsrc","World's sources",["sec-wsrc"],["Checking the sources"]],["company","Company",["sec-company"],["Company profile","Earnings and how the stock reacted","Quarterly results","Short interest"]],["events","Upcoming events",["sec-events"],["Earnings and dividend dates","What options and analysts expect","The macro calendar"]],["why","What's moving it",["sec-why"],["Headline themes","The numbers and the analysts"]],["news","Stock news and filings",["sec-news","sec-prem"],["Where the stories come from","Filtering by publisher","SEC filings","Barron's and MarketWatch"]]];
 const guideIndex = () => GUIDE_INDEX.filter(([k]) => k !== 'broker' || AP.broker);     // no brokerage tutorials without the module
 function guideProgress(){
   const done = sObj('ap.guideDone'); let n = 0, total = 0, next = null;
@@ -2720,7 +2788,7 @@ function renderSettings(){
   // The shared copy has no live connection, and claude.ai's frame never allows browser notifications.
   for (const id of ['#setSpeed', '#setXc', '#setNotify']) $(id).closest('.srow').hidden = !!SNAP;
   // The shared copy says where its saved data came from, instead of describing feeds it does not have.
-  if (SNAP) $('#abData').textContent = `Everything here was saved from Pulse's live app on ${fDY.format(SNAP.savedAt)}, ${both(new Date(SNAP.savedAt))}, and does not update. It came from CNBC (quotes and charts), Nasdaq (company data, options, analyst ratings, the economic calendar and the stock list), the SEC (filings) and Google News, Bing News, Nasdaq, Seeking Alpha and other publishers (headlines). The live app streams prices as they trade.`;
+  if (SNAP) $('#abData').textContent = `Everything here was saved from Pulse's live app on ${fDY.format(SNAP.savedAt)}, ${both(new Date(SNAP.savedAt))}, and does not update. It came from CNBC (quotes and charts), Nasdaq (company data, options, analyst ratings, the economic calendar and the stock list), the SEC (filings) and Google News, Bing News, Nasdaq, Seeking Alpha and other publishers (headlines). World's news, figures, odds and alerts came from the public sources listed in its Sources panel. The live app streams prices as they trade.`;
   if (!AP.broker) $('#abTrade').textContent = SNAP
     ? "Pulse is for information only and is not investment advice. This shared copy has paper trading with pretend money only; real orders are placed only from Pulse's live app on your computer, through your own Alpaca account."
     : 'Pulse is for information only and is not investment advice. Real buying and selling needs the brokerage module (broker.js), which is not loaded here.';

@@ -11,7 +11,9 @@ With --split each ticker gets three kinds of file, so opening a stock fetches on
     snap/<T>.json          outlook, events, news, profile, Barron's and MarketWatch
     snap/<T>.<range>.json  one chart range (1D, 1W, ...)
     snap/<T>.more.json     company details and the options chain (Research and Trade)
-plus snap/symbols.json, every US-listed symbol, for search.
+plus snap/symbols.json, every US-listed symbol, for search, and snap/world.json, everything the World view shows
+(news themes, world prices, the economy, prediction-market odds, headlines for each area, the calendar, internet
+trends, disaster alerts and the source list), loaded when World is opened.
 
 The shared copy is public to anyone with its link, so the writer only copies the data kinds it knows to be
 market data, and refuses to write if a field that could hold personal data (a cost, a position, an alert, a
@@ -25,18 +27,21 @@ import sys
 import time
 
 import server
+import world      # the module server set up on import
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_SYMS = ["NVDA", "TSLA", "AAPL", "MSFT", "AMZN"]
 
 # The page shows at most 80 headlines in a list, and never reads where a feed item came through ("via").
 NEWS_MAX = 80
+WORLD_NEWS_MAX = 40       # per World area: the page lists 12 and more on request; 16 areas of 80 would double the file
 
 # Only these kinds of data go into the shared copy, and no field anywhere in it may be named like personal data.
 SYM = r"[A-Z0-9][A-Z0-9.\-]{0,9}"
-DATA_KEY = re.compile(r"^(chart:%s:(%s)|(insight|company|options|events|news|profile|premium):%s|macro:|market:|marketnews:)$"
-                      % (SYM, "|".join(map(re.escape, server.RANGES)), SYM))
-SNAP_KEYS = {"savedAt", "split", "quotes", "data", "reads", "spark", "dir"}
+DATA_KEY = re.compile(r"^(chart:%s:(%s)|(insight|company|options|events|news|profile|premium):%s|macro:|market:|marketnews:"
+                      r"|world:(%s)|world:news:(%s))$"
+                      % (SYM, "|".join(map(re.escape, server.RANGES)), SYM, "|".join(world.PARTS), "|".join(world.CAT)))
+SNAP_KEYS = {"savedAt", "split", "quotes", "data", "reads", "spark", "dir", "world"}
 PRIVATE = {"cost", "costbasis", "basis", "avgcost", "position", "positions", "holding", "holdings", "cash", "buyingpower",
            "alert", "alerts", "ntfy", "ntfytopic", "topic", "key", "keys", "apikey", "secret", "secretkey", "token",
            "accesstoken", "account", "accounts", "accountid", "password", "email", "user", "username", "watchlist"}
@@ -57,15 +62,38 @@ def page_parts():
     return style, body
 
 
-def trim_news(d):
-    """Headlines as the page shows them: at most NEWS_MAX per list, without the unused "via" field."""
+def trim_news(d, limit=NEWS_MAX):
+    """Headlines as the page shows them: at most limit per list, without the unused "via" field."""
     if not isinstance(d, dict):
         return d
     d = dict(d)
     for k in ("items", "filings"):
         if isinstance(d.get(k), list):
-            d[k] = [{f: v for f, v in i.items() if f != "via"} for i in d[k][:NEWS_MAX]]
+            d[k] = [{f: v for f, v in i.items() if f != "via"} for i in d[k][:limit]]
     return d
+
+
+def world_snapshot():
+    """What the World view shows: each part, and the headlines for every area. The news themes go first, since they
+    read every feed once and the areas reuse what they read; the source list goes last, so it shows how each feed
+    answered while the rest was saved. A part that fails is left out, and the page says it isn't saved."""
+    out = {}
+    def put(key, part, cat=""):
+        d = server.attempt(world.reply, part, cat)
+        if d:
+            out[key] = d
+    for part in world.PARTS:
+        if part != "sources":
+            put("world:" + part, part)
+    for cat in world.CAT:
+        put("world:news:" + cat, "news", cat)
+    put("world:sources", "sources")
+    for k, d in out.items():
+        if k.startswith("world:news:"):
+            out[k] = trim_news(d, WORLD_NEWS_MAX)
+        elif k == "world:drivers":
+            out[k] = dict(d, themes=[trim_news(t) for t in d.get("themes", [])])
+    return out
 
 
 def check(x, where):
@@ -129,6 +157,11 @@ def build(syms, split):
     snap["data"]["macro:"] = server.macro()
     snap["data"]["market:"] = server.market()
     snap["data"]["marketnews:"] = trim_news(server.market_news())
+    w = world_snapshot()
+    if w:
+        files["world"] = w
+        if split:
+            snap["world"] = True                   # the page fetches snap/world.json when World opens
     if not split:                                  # one self-contained page
         for data in files.values():
             snap["data"].update(data)

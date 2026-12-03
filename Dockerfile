@@ -6,7 +6,7 @@ FROM python:3.12-slim
 RUN pip install --no-cache-dir tzdata
 
 WORKDIR /app
-COPY server.py accounts.py broker.py recurring.py feed.py ws.py index.html welcome.html legal.html paper.js guide.js workspace.js log_close.py ./
+COPY server.py accounts.py broker.py recurring.py feed.py ws.py world.py index.html welcome.html legal.html paper.js guide.js workspace.js world.js log_close.py ./
 
 ENV PULSE_PUBLIC=1 \
     PULSE_HOST=0.0.0.0 \

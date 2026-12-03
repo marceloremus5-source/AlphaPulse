@@ -1,8 +1,8 @@
 """The page's JavaScript tests (tests/js), run in the JavaScript engine that ships with macOS (jsc).
 
 The page's pure helpers (market calendar, New York time, feed status, chart change) are cut out of index.html
-by their first and last lines, so the tests always run the code that ships; paper.js and guide.js are run
-whole. Run from the Pulse folder:  python3 -m unittest discover -s tests
+by their first and last lines, so the tests always run the code that ships; paper.js, guide.js and world.js are
+run whole (World from a small saved snapshot, tests/js/world_fixture.json). Run from the Pulse folder:  python3 -m unittest discover -s tests
 """
 import json
 import os
@@ -62,6 +62,12 @@ class PageJS(unittest.TestCase):
     def test_paper_trading_rules(self):
         self.passed(run([read(HERE, "js", "harness.js"), read(HERE, "js", "fake_dom.js"), read(ROOT, "paper.js"),
                          read(HERE, "js", "paper_test.js"), "done();"]))
+
+    def test_world_view(self):
+        # world_test.js calls done() itself, once the loading tests' promises have settled.
+        self.passed(run([read(HERE, "js", "harness.js"), read(HERE, "js", "fake_dom.js"),
+                         "var FIXTURE = " + read(HERE, "js", "world_fixture.json") + ";", read(ROOT, "world.js"),
+                         read(HERE, "js", "world_test.js")]))
 
 
 @unittest.skipUnless(os.path.exists(JSC), "needs macOS's JavaScriptCore (jsc)")

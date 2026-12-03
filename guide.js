@@ -18,15 +18,16 @@ const ALL_GUIDES = [
     st('#q', 'Search any stock', 'Type a ticker (like <b>NVDA</b>) or a company name (like <b>Apple</b>) and pick a result. Press <b>/</b> anywhere to jump here.', {top: true}),
     st('#strip', 'Your watchlist strip', 'Each chip is a stock on your watchlist with its price and today\'s change. Click one to open it.'),
     st('#sec-chart .head', 'The stock you are looking at', 'The big number is the latest trade price, with today\'s change underneath. Below that you can see exactly when the price was updated.'),
-    st('#views', 'Five views', '<b>Home</b> is your day at a glance, <b>Stock</b> has the chart and analysis, <b>Trade</b> has paper trading and options, <b>Markets</b> has the whole market, and <b>Research</b> has company details and news.'),
+    st('#views', 'The views', '<b>Home</b> is your day at a glance, <b>Stock</b> has the chart and analysis, <b>Trade</b> has paper trading and options, <b>Markets</b> has the whole market, <b>World</b> has the news, economy, odds and trends that move it, and <b>Research</b> has company details and news.'),
     st('#status', 'Market status', 'Shows whether US markets are open, in pre-market (4:00 to 9:30 AM ET), after hours (4:00 to 8:00 PM ET) or closed.', {top: true}),
     st('#learnBtn', 'Tutorials any time', 'Every section has a <b>Guide</b> button with a full walkthrough and short topic tutorials. This <b>Learn</b> button opens all of them.', {top: true}),
     st('#setBtn', 'Make it yours', 'The gear opens <b>Settings</b>: where the app starts, how fast prices update, chart defaults, alerts, paper trading and backups.', {top: true})]},
-  {title: 'The five views', steps: [
+  {title: 'The views', steps: [
     st('#views', 'Home view', 'Market status with a countdown to the open or close, the major indexes, your watchlist with today\'s line for each stock, your paper account, what is coming up and the top headlines.'),
     st('#views', 'Stock view', 'The chart, the outlook scorecard, relative strength and trend indicators for the selected stock.'),
     st('#views', 'Trade view', 'Paper trading with $100,000 of pretend money, and the live options chain you can trade from.'),
     st('#views', 'Markets view', 'Index levels, a sector heatmap, the day\'s biggest movers, market news, a stock screener and your watchlist\'s movers.'),
+    st('#views', 'World view', 'What moves the whole market: the themes in the news from over 100 sources, prices around the world, the economy in numbers, prediction-market odds, news for every area, the coming week, internet trends and disaster alerts.'),
     st('#views', 'Research view', 'Company profile and results, upcoming events, what is moving the stock, news from many publishers and SEC filings. The view you pick is remembered.')]},
   {title: 'Is the data live?', steps: [
     st('#xcheck', 'The live indicator', 'A green dot with <b>updated just now</b> means prices are streaming in. While the market is open the app checks for new prices every 2 seconds and shows them as soon as they arrive. If updates stop, it turns gold and the app reconnects by itself.', {v: 'stock'}),
@@ -39,7 +40,7 @@ const ALL_GUIDES = [
     st('', 'Tutorials by keyboard', 'In any tutorial, <b>→</b> goes forward, <b>←</b> goes back and <b>Esc</b> closes it. You can also click the page during a tutorial to try things out.')]},
   {title: 'The shared copy of the app', steps: [
     st('', 'Live app or snapshot', 'The app on your computer is live. The shared claude.ai copy is a snapshot saved after the close for a few tickers, refreshed each weekday. A banner at the top says which one you are using.'),
-    st('', 'What the snapshot cannot do', 'In the snapshot, prices do not move, search only finds the saved tickers, the screener and Compare are hidden, and paper trades use saved prices.')]},
+    st('', 'What the snapshot cannot do', 'In the snapshot, prices do not move, search only finds the saved tickers, the screener and Compare are hidden, paper trades use saved prices, and World shows the news, figures and odds as they were when it was saved.')]},
  ]},
 
 {key: 'home', title: 'Home', view: 'home', sec: ['hm-hero'],
@@ -56,7 +57,7 @@ const ALL_GUIDES = [
     st('#hmSoon', 'Coming up', 'The next two weeks of earnings reports and ex-dividend dates for your watchlist, plus major economic releases, in date order.')]},
   {title: 'Headlines and shortcuts', steps: [
     st('#hmNews', 'Top headlines', 'The six newest stories from the Market news feed. <b>All market news</b> opens the full list with publisher filters.'),
-    st('#hmLearn', 'Keep learning', 'Your tutorial progress with a button to continue where you left off, plus shortcuts to search, the screener, Markets and Settings.')]},
+    st('#hmLearn', 'Keep learning', 'Your tutorial progress with a button to continue where you left off, plus shortcuts to search, the screener, Markets, World and Settings.')]},
  ]},
 
 {key: 'settings', title: 'Settings', view: 'settings', sec: ['st-general'],
@@ -363,6 +364,96 @@ const ALL_GUIDES = [
  tuts: [
   {title: 'Your gainers and drops', steps: [
     st('#sec-movers', 'Sorted by today\'s change', 'Watchlist stocks that are up, biggest first, and those that are down, biggest drop first. Unchanged stocks appear in neither. Click one to open it.')]},
+ ]},
+
+{key: 'wdrivers', title: 'What\'s driving markets', view: 'world', sec: ['sec-wdrivers'],
+ intro: 'The themes the news is about right now, counted across more than 100 sources, with the prices each one tends to move.',
+ tuts: [
+  {title: 'Reading the themes', steps: [
+    st('#wdNote', 'A day of news', 'Every few minutes World reads over 100 news feeds, from wire services and newspapers to governments and central banks, and sorts the last 24 hours of headlines into themes such as war, interest rates, tariffs, oil and AI.'),
+    st('#wDrivers', 'Biggest themes first', 'Each card shows how many stories mention the theme, its share of the day\'s news, and whether that is up or down from the day before. The bar compares it with the busiest theme.'),
+    st('#wDrivers', 'Headlines and prices', 'Under each theme are the stories run by the most outlets, and today\'s move in the prices that theme tends to affect: oil and gold for war, Treasury yields for interest rates, chip stocks for AI. Funds open in Pulse.')]},
+  {title: 'Using the themes sensibly', steps: [
+    st('#wDrivers', 'Attention, not direction', 'A fast-growing theme tells you what traders are reading about, not which way prices will go. Themes are found by words in headlines, so a story can count toward two themes and a few land in the wrong one.')]},
+ ]},
+
+{key: 'wprices', title: 'Prices around the world', view: 'world', sec: ['sec-wprices'],
+ intro: 'Stock futures, world indexes, Treasury yields, oil, metals, crops, currencies, crypto and sector funds on one board.',
+ tuts: [
+  {title: 'Reading the board', steps: [
+    st('#wPrices', 'Futures and world markets', 'US stock futures trade almost around the clock, so they hint at how Wall Street will open. World indexes cover Europe and Asia and show their last session while their market is shut.'),
+    st('#wPrices', 'Colors and changes', 'Each tile has the price and its change since the previous close: green is up, red is down, and darker means a bigger move. Yields change in basis points; 100 bp is one percentage point.'),
+    st('#wPrices', 'Commodities, currencies and crypto', 'Oil, natural gas, gold, copper, wheat and more; the dollar against the major currencies; bitcoin and ether. The sector and theme funds at the end open in Pulse.')]},
+  {title: 'The yield curve', steps: [
+    st('#wPrices', 'Short rates against long rates', 'The line plots Treasury yields from one month to 30 years. Normally longer loans pay more. When short-term yields rise above long-term ones the curve is inverted, which has come before most US recessions, though often long before.')]},
+ ]},
+
+{key: 'wodds', title: 'Prediction markets', view: 'world', sec: ['sec-wodds'],
+ intro: 'What traders betting real money expect: Fed decisions, inflation, jobs, recession, elections and world events.',
+ tuts: [
+  {title: 'Reading the odds', steps: [
+    st('#wOdds', 'Prices as chances', 'On Kalshi and Polymarket a contract pays $1 if something happens, so its price reads as a chance: 70 cents is 70%. The bar shows the chance and the small number how many points it moved in the last day.'),
+    st('#wOdds', 'What is covered', 'The next Fed decisions, the next inflation, jobs and growth figures, recession odds and gas prices from Kalshi, and the most-traded questions on the economy, world affairs, politics, tech and crypto from Polymarket.'),
+    st('#wOdds', 'Ranges', 'For a figure like inflation, Kalshi has a contract for each level. World turns them into the chance of each range and shows the likeliest ones.')]},
+  {title: 'How far to trust them', steps: [
+    st('#wOdds', 'Bets, not forecasts', 'Busy markets tend to be well calibrated, but they can be wrong, and a thinly traded question can swing on a few bets. The trading volume under each card tells you how much money is behind it.')]},
+ ]},
+
+{key: 'wecon', title: 'The economy in numbers', view: 'world', sec: ['sec-wecon'],
+ intro: 'The latest official figures on inflation, jobs, interest rates and the national debt, and growth around the world.',
+ tuts: [
+  {title: 'The US figures', steps: [
+    st('#wEcon', 'Straight from the source', 'Inflation and jobs come from the Bureau of Labor Statistics, overnight rates from the New York Fed, mortgage rates from Freddie Mac and the national debt from the Treasury. Each tile links to its source.'),
+    st('#wEcon', 'Compared with before', 'Each tile has the latest reading, the period it covers and the reading before. Inflation and pay compare with the same month a year earlier. Point at a tile to see what it measures.')]},
+  {title: 'Growth around the world', steps: [
+    st('#wEcon', 'The World Bank table', 'Yearly growth and inflation for the biggest economies, for the latest year each has reported. Slower growth abroad means less demand for what US companies sell there.')]},
+ ]},
+
+{key: 'wnews', title: 'News by area', view: 'world', sec: ['sec-wnews'],
+ intro: 'Headlines on world affairs, war, politics, policy and every sector of the market, from publishers, governments and central banks.',
+ tuts: [
+  {title: 'Choosing an area', steps: [
+    st('#wnCats', 'Areas', 'Pick an area: world affairs, war and defense, politics, policy and central banks, the economy, then each sector from tech to real estate and crypto. Each reads its own set of sources.'),
+    st('#wnHead', 'Related prices', 'Under the area is today\'s move in the prices most tied to it, such as oil for energy or bank funds for finance.'),
+    st('#wnFeeds', 'Sources checked', 'Which sources were read for this area. A struck-out one did not answer this time; the app asks again in a few minutes.')]},
+  {title: 'Reading and filtering', steps: [
+    st('#wnChips', 'Publisher filters', 'Tap a publisher to see only its stories; the number is how many it has. <b>All</b> shows everything.'),
+    st('#wNews', 'Newest first', 'Stories from the last few days, newest first. A story several outlets ran appears once, with how many ran it. Click a headline to read it on the publisher\'s site; some sites need a subscription.')]},
+ ]},
+
+{key: 'wcal', title: 'Coming up', view: 'world', sec: ['sec-wcal'],
+ intro: 'The dates that move the whole market: Fed decisions, economic releases, earnings from the biggest companies and IPOs.',
+ tuts: [
+  {title: 'Reading the calendar', steps: [
+    st('#wCal', 'Day by day', 'The coming days in order, with Fed decisions highlighted. Economic releases show their time in Eastern time, the forecast and the previous reading, and the actual figure once it is out.'),
+    st('#wCal', 'Earnings and IPOs', 'Earnings from companies worth $10 billion or more, and whether each reports before the open or after the close; click a ticker to open it. Expected IPOs show their price range, and recently priced ones are listed underneath.')]},
+ ]},
+
+{key: 'wtrends', title: 'Internet trends', view: 'world', sec: ['sec-wtrends'],
+ intro: 'What people are searching, reading, discussing and building, and the stocks and coins getting the most attention.',
+ tuts: [
+  {title: 'The lists', steps: [
+    st('#wTrends', 'Searches and reading', 'Google\'s fastest-rising searches in the US and Wikipedia\'s most-read pages from yesterday show what the public is paying attention to.'),
+    st('#wTrends', 'Investors\' chatter', 'The stocks mentioned most on Reddit\'s investing forums (counted by ApeWisdom), the tickers trending on Stocktwits and the coins trending on CoinGecko. Tickers open in Pulse.'),
+    st('#wTrends', 'What builders are excited about', 'The top stories on Hacker News, trending projects on GitHub and new launches on Product Hunt: early signs of where technology is heading.')]},
+  {title: 'A word of caution', steps: [
+    st('#wTrends', 'Popular is not a signal', 'Crowds pile into stocks that then fall as often as they rise. Use these lists to see what others are watching, not as a reason to buy.')]},
+ ]},
+
+{key: 'whaz', title: 'Disasters and storms', view: 'world', sec: ['sec-whaz'],
+ intro: 'Earthquakes, hurricanes, floods, volcanoes, droughts and wildfires big enough to disrupt supplies or hit insurers.',
+ tuts: [
+  {title: 'Reading the alerts', steps: [
+    st('#wHaz', 'Where they come from', 'Significant earthquakes from the US Geological Survey, orange and red alerts from GDACS (the disaster alert system run with the UN and the EU), and active Atlantic and East Pacific storms from the National Hurricane Center.'),
+    st('#wHaz', 'Alert levels', 'The colored tag is the expected impact, from green (lowest) through yellow and orange to red. Orange and red events are highlighted. Click one for the full report.')]},
+ ]},
+
+{key: 'wsrc', title: 'World\'s sources', view: 'world', sec: ['sec-wsrc'],
+ intro: 'Every news feed and data source World reads, whether each one answered, and the free sources it leaves out.',
+ tuts: [
+  {title: 'Checking the sources', steps: [
+    st('#wSrc', 'All free and public', 'World reads only free, public sources, with no keys or sign-ups. Open <b>News feeds by area</b> to see each feed: a green dot answered last time, a red one did not, and the number is how many stories it gave.'),
+    st('#wSrc', 'Data sources and what is left out', '<b>Data sources</b> lists the agencies, exchanges and sites behind the figures, odds and trends. <b>Free sources left out</b> says which ones need a key or turn away automated readers.')]},
  ]},
 
 {key: 'company', title: 'Company', view: 'research', sec: ['sec-company'],
