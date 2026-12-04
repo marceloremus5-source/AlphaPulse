@@ -145,11 +145,13 @@ _google_gate = threading.BoundedSemaphore(2)       # Google News answers "too ma
 GOOGLE_NEWS = "https://news.google.com/"
 _pool = ThreadPoolExecutor(max_workers=12)
 _news_pool = ThreadPoolExecutor(max_workers=10)     # feeds only, so they never wait behind other work
+_bg = ThreadPoolExecutor(max_workers=6)             # background refreshes of cached prices (see fetch's stale)
 _last_hit = [time.time()]                           # when a page last asked for data
 SEC_UA = "Pulse personal research app admin@pulse.invalid"   # SEC asks automated clients to identify themselves
 
 
 _inflight = {}          # url -> Event while one thread fetches it; other threads wait for that same answer
+QUOTE_STALE = 30        # seconds: the page's prices may be this old while a fresh CNBC answer is on its way
 
 
 def read_within(r, seconds):
@@ -175,13 +177,21 @@ def cache_age(url):
     return max(0.0, time.time() - hit[0]) if hit else None
 
 
-def fetch(url, ttl, timeout=10, ua=None):
+def fetch(url, ttl, timeout=10, ua=None, stale=0):
     """GET a URL with a small in-memory cache; serve the last good answer if the source fails.
-    Requests for the same URL that arrive together share one upstream fetch instead of each sending their own."""
+    Requests for the same URL that arrive together share one upstream fetch instead of each sending their own.
+    With stale (seconds), an answer older than ttl but younger than stale is handed back at once while a fresh one
+    is fetched in the background, so a slow source never holds up the caller: the live price stream uses this,
+    since CNBC can take several seconds to answer. cache_age() still reports the true age of what was handed back."""
     now = time.time()
     with _lock:
         hit = _cache.get(url)
         if hit and now - hit[0] < ttl:
+            return hit[1]
+        if hit and stale and now - hit[0] < stale:
+            if url not in _inflight:
+                ev = _inflight[url] = threading.Event()
+                _bg.submit(_upstream, url, timeout, ua, ev, None)
             return hit[1]
         ev = _inflight.get(url)
         lead = ev is None
@@ -194,6 +204,12 @@ def fetch(url, ttl, timeout=10, ua=None):
         if got:
             return got[1]
         raise ConnectionError("no answer from %s" % urllib.parse.urlparse(url).netloc)
+    return _upstream(url, timeout, ua, ev, hit)
+
+
+def _upstream(url, timeout, ua, ev, hit):
+    """Fetch url from its source into the cache, then wake anyone waiting for it. On failure, hand back hit
+    (the last good answer) if there is one."""
     try:
         req = urllib.request.Request(url, headers={
             "User-Agent": ua or UA, "Accept": "application/json, application/rss+xml, application/xml, text/xml, */*"})
@@ -248,13 +264,68 @@ def attempt(fn, *a):
         return None
 
 
+# ----------------------------------------------------------------- practice (paper) account
+
+# The practice account lives here, in one file on this Mac, so every window and browser that opens Pulse trades the
+# same account. Pages still do the trading; each save names the version it was based on, and a page whose copy is
+# out of date gets the latest instead of overwriting it (two windows can no longer undo each other's fills, or fill
+# the same order twice). The price stream carries the version number, so every open window updates within a second.
+PAPER_PATH = os.path.join(ROOT, "paper.json")
+PAPER_MAX = 4_000_000                   # bytes: far above a full account (hundreds of trades, notes and the value curve)
+_paper = {"rev": None, "account": None}
+_paper_lock = threading.Lock()
+_paper_cv = threading.Condition()       # wakes the price streams when the account changes
+
+
+def paper_get():
+    """{"rev": version, "account": the account, or None before any page has saved one}."""
+    with _paper_lock:
+        if _paper["rev"] is None:
+            try:
+                with open(PAPER_PATH, encoding="utf-8") as f:
+                    d = json.load(f)
+                acct = d.get("account")
+                _paper["rev"], _paper["account"] = int(d.get("rev") or 0), acct if isinstance(acct, dict) else None
+            except (OSError, ValueError, TypeError, AttributeError):
+                _paper["rev"], _paper["account"] = 0, None
+        return {"rev": _paper["rev"], "account": _paper["account"]}
+
+
+def paper_save(raw):
+    """Save a page's practice account if it was based on the latest version. Returns (HTTP status, reply)."""
+    acct, base = raw.get("account"), raw.get("base")
+    if (not isinstance(acct, dict) or not isinstance(base, int) or isinstance(base, bool)
+            or not isinstance(acct.get("cash"), (int, float)) or not isinstance(acct.get("pos"), dict)):
+        return 400, {"error": "That is not a practice account."}
+    paper_get()
+    with _paper_lock:
+        if base != _paper["rev"]:
+            return 409, {"rev": _paper["rev"], "account": _paper["account"]}
+        rev = _paper["rev"] + 1
+        tmp = PAPER_PATH + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"rev": rev, "saved": int(time.time()), "account": acct}, f, separators=(",", ":"))
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, PAPER_PATH)                # all or nothing, even if the Mac loses power mid-save
+        except (OSError, ValueError, TypeError) as e:  # a full disk, or numbers JSON can't hold: the page tries again
+            return 500, {"error": "Could not save the practice account: %s" % e}
+        _paper["rev"], _paper["account"] = rev, acct
+    with _paper_cv:
+        _paper_cv.notify_all()
+    return 200, {"rev": rev}
+
+
 # ----------------------------------------------------------------- quotes
 
-def quotes(symbols, ttl=1.5):
+def quotes(symbols, ttl=1.5, stale=0):
+    """Quotes for the symbols from CNBC, with a newer Alpaca stream trade laid over each when there is one.
+    stale: see fetch(); the price stream and the page's own polling pass it so they never wait on CNBC."""
     url = ("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol"
            "?symbols=" + urllib.parse.quote("|".join(symbols)) +
            "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1")
-    data = json.loads(fetch(url, ttl))
+    data = json.loads(fetch(url, ttl, stale=stale))
     rows = data.get("FormattedQuoteResult", {}).get("FormattedQuote", [])
     if isinstance(rows, dict):
         rows = [rows]
@@ -2168,6 +2239,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if PUBLIC:
             return self.public_post()
+        if self.path == "/api/paper":
+            size = int(self.headers.get("Content-Length") or 0)
+            if not self.broker_ok(True) or not 0 < size <= PAPER_MAX:
+                return self.json({"error": "not allowed"}, 403)
+            try:
+                raw = json.loads(self.rfile.read(size))
+            except ValueError:
+                return self.json({"error": "That is not a practice account."}, 400)
+            code, body = paper_save(raw if isinstance(raw, dict) else {})
+            return self.json(body, code)
         if self.path.startswith("/api/broker/"):
             if not self.broker_ok(True):
                 return self.json({"error": "not allowed"}, 403)
@@ -2215,11 +2296,13 @@ class Handler(BaseHTTPRequestHandler):
             if not PUBLIC:                           # Alpaca data is licensed to you alone, never served on the public site
                 feed.market.request(syms)
             live = feed.market.live() and not PUBLIC
-            r = attempt(quotes, syms, 4 if live else 1.5)   # with the stream on, CNBC is only the base and the fallback
+            r = attempt(quotes, syms, 4 if live else 1.5, QUOTE_STALE)   # with the stream on, CNBC is only the base and the fallback
             st = None
             if r:
+                if not PUBLIC:
+                    r["paperRev"] = paper_get()["rev"]     # so every window picks up a change to the practice account
                 key = json.dumps([(q["symbol"], q["price"], q.get("volume"), q.get("time"), (q.get("ext") or {}).get("price"), q.get("bid"), q.get("ask"))
-                                  for q in r["quotes"]] + [r["feed"]["state"], r["feed"]["error"]])
+                                  for q in r["quotes"]] + [r["feed"]["state"], r["feed"]["error"], r.get("paperRev")])
                 if key != last or time.time() - sent > 10:   # a heartbeat at least every 10 s, so the page can tell a quiet market from a dead stream
                     self.wfile.write(("data: " + json.dumps(r, separators=(",", ":")) + "\n\n").encode())
                     self.wfile.flush()
@@ -2230,7 +2313,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
             ny = ny_now()
             busy = trading_day(ny.date()) and 4 <= ny.hour < 20
-            time.sleep((0.5 if live else 2) if st == "REG_MKT" else (1 if live else 5) if busy else 10 if live else 30)
+            with _paper_cv:                          # a practice-account change wakes the stream early
+                _paper_cv.wait((0.5 if live else 1) if st == "REG_MKT" else (1 if live else 3) if busy else 10 if live else 30)
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -2253,6 +2337,10 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 return
         try:
+            if u.path == "/api/paper" and not PUBLIC:
+                if not self.broker_ok(False):
+                    return self.json({"error": "not allowed"}, 403)
+                return self.json(paper_get())
             if u.path == "/api/stream":
                 syms = clean_symbols(arg("symbols"))
                 return self.stream(syms) if syms else self.json({"error": "no symbols"}, 400)
@@ -2276,7 +2364,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json({"error": "no symbols"}, 400)
                 if not PUBLIC:
                     feed.market.request(syms)
-                return self.json(quotes(syms))
+                return self.json(dict(quotes(syms, 1.5, QUOTE_STALE), **({} if PUBLIC else {"paperRev": paper_get()["rev"]})))
             if u.path == "/api/search":
                 q = arg("q")[:40]
                 return self.json(search(q) if q else {"results": []})

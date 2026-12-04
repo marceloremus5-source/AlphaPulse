@@ -943,12 +943,30 @@ function snapNeed(url){
     .then(j => { Object.assign(SNAP.data, j.data); }).catch(() => { snapFiles.delete(f); }));
   return snapFiles.get(f);
 }
+// A browser opens at most 6 connections to Pulse at once, and the live price stream keeps one of them. Research
+// (insight, events, news, company...) can take 20 to 40 seconds when a source is slow, and on opening Pulse a dozen
+// of those start together: prices, the bid/ask check and paper orders then waited behind them. So at most two
+// research requests and two charts run at a time (the chart on screen first); everything else goes straight out.
+const LANES = {slow: {max: 2, n: 0, q: []}, chart: {max: 2, n: 0, q: []}};
+const laneOf = url => /^\/api\/(insight|events|profile|premium|news|marketnews|macro|company|market|world|screener)\b/.test(url) ? 'slow'
+  : /^\/api\/chart\b/.test(url) ? 'chart' : null;
+function inLane(name, go, first){
+  const L = LANES[name];
+  return new Promise((res, rej) => {
+    const run = () => { L.n++; go().then(res, rej).finally(() => { L.n--; L.q.shift()?.(); }); };
+    if (L.n < L.max) run(); else if (first) L.q.unshift(run); else L.q.push(run);
+  });
+}
 async function getJSON(url, signal){
   if (SNAP){ await snapNeed(url); return snapGet(url); }
-  const r = await fetch(url, {signal});
-  const j = await r.json().catch(() => null);
-  if (!r.ok || !j) throw new Error((j && j.error) || 'Request failed');
-  return j;
+  const go = async () => {
+    const r = await fetch(url, {signal});
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) throw new Error((j && j.error) || 'Request failed');
+    return j;
+  };
+  const lane = laneOf(url);
+  return lane ? inLane(lane, go, lane === 'chart' && url.startsWith(`/api/chart?symbol=${encodeURIComponent(S.sym)}&`)) : go();
 }
 let pollTimer = null, polling = false, es = null, esKey = '', esFails = 0, esRetryAt = 0, esOff = false;
 let mcLive = [];                                  // stocks shown in the side-by-side charts
@@ -962,6 +980,7 @@ function applyQuotes(r){
   (r.missing || []).forEach(s => S.bad.add(s));
   S.feed = r.feed || null; S.baseAge = r.baseAge || 0;
   S.err = null; S.tick = Date.now();
+  AP.paper?.remote?.(r.paperRev);                 // the practice account's version: another window may have changed it
   checkAlerts(); renderLive();
 }
 // The app pushes new quotes to the page about every 2 seconds while the market is open (Server-Sent Events).
@@ -1089,7 +1108,10 @@ async function loadCheck(){
 let checkTimer = 0;
 function scheduleCheck(){ clearTimeout(checkTimer); if (!S.set.xcheck){ renderFresh(); return; }
   if (S.viewTab === 'stock' || S.viewTab === 'trade') loadCheck();      // the check shows on Stock and fills paper orders on Trade
-  const m = mkt(S.q[S.sym]); checkTimer = setTimeout(scheduleCheck, (m === 'closed' ? 60000 : 15000) * (S.set.speed === 'saver' ? 3 : 1)); }
+  // On Trade, while the stock trades, the bid and ask are checked every 5 seconds: paper orders fill against them.
+  const m = mkt(S.q[S.sym]), fast = S.viewTab === 'trade' && m !== 'closed' && !document.hidden;
+  checkTimer = setTimeout(scheduleCheck, (m === 'closed' ? 60000 : fast ? 5000 : 15000) * (S.set.speed === 'saver' ? 3 : 1)); }
+AP.onView.push(v => { if (v === 'trade' && !SNAP) scheduleCheck(); });   // a current bid and ask for the order ticket
 
 const inflight = new Map();
 function cached(map, key, ttl, url, fix){
@@ -2545,9 +2567,11 @@ const showTop = () => { const on = narrow.matches && scrollY > 900; if (toTop.hi
 addEventListener('scroll', showTop, {passive: true}); narrow.addEventListener?.('change', showTop);
 toTop.addEventListener('click', () => { window.scrollTo({top: 0}); qi.focus({preventScroll: true}); });
 
-// Paper trading lives in paper.js (kept in this browser only); it plugs in here.
-const paperApi = window.PulsePaper ? window.PulsePaper({$, esc, store, S, SNAP, usd, money, pct, cls, fD, fT, fDY, both, setText, fetchChart, inflight, getJSON, scheduleDraw, mkt, due, settings: () => S.set})
-  : {renderPaperLive(){}, paperSyms(){ return []; }, fills(){ return []; }, feed(){}, pick(){}, side(){}, selected(){ return null; }, reset(){}, summary(){ return null; }};
+// Paper trading lives in paper.js; it plugs in here. In the app on this Mac, Pulse keeps the account for every window
+// (paperServer); on the website and in a shared copy it stays in the browser.
+const paperApi = window.PulsePaper ? window.PulsePaper({$, esc, store, S, SNAP, usd, money, pct, cls, fD, fT, fDY, both, setText, fetchChart, inflight, getJSON, scheduleDraw, mkt, due,
+    trust, srcText, secsAgo, paperServer: !SNAP && !ACCT, settings: () => S.set})
+  : {renderPaperLive(){}, paperSyms(){ return []; }, fills(){ return []; }, feed(){}, pick(){}, side(){}, selected(){ return null; }, reset(){}, summary(){ return null; }, remote(){}};
 const {renderPaperLive, paperSyms} = paperApi; AP.paper = paperApi;
 
 /* ---------- views: the page is split into views so nothing is a long scroll ---------- */

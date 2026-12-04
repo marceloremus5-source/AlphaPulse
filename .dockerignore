@@ -11,3 +11,4 @@ outbox/
 share/
 .claude/
 *.command
+paper.json*
